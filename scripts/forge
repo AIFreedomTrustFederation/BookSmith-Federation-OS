@@ -1,86 +1,492 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -e
 
-COMMAND="${1:-help}"
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Forge CLI — BookSmith Federation OS
+# This script works both directly and through symlinks:
+#   ./scripts/forge doctor
+#   forge doctor
+
+resolve_script_path() {
+  if command -v readlink >/dev/null 2>&1; then
+    readlink -f "$0" 2>/dev/null && return
+  fi
+
+  if command -v realpath >/dev/null 2>&1; then
+    realpath "$0" 2>/dev/null && return
+  fi
+
+  echo "$0"
+}
+
+SCRIPT="$(resolve_script_path)"
+SCRIPT_DIR="$(cd "$(dirname "$SCRIPT")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 AIFT_ROOT="$(cd "$ROOT/.." && pwd)"
+COMMAND="${1:-help}"
+shift || true
+
+green() {
+  printf "✅ %s\n" "$1"
+}
+
+yellow() {
+  printf "⚠️ %s\n" "$1"
+}
+
+red() {
+  printf "❌ %s\n" "$1"
+}
+
+section() {
+  echo ""
+  echo "━━ $1"
+}
+
+check_cmd() {
+  if command -v "$1" >/dev/null 2>&1; then
+    green "$1: $(command -v "$1")"
+    return 0
+  else
+    red "$1 missing"
+    return 1
+  fi
+}
+
+check_dir() {
+  if [ -d "$1" ]; then
+    green "$1"
+    return 0
+  else
+    yellow "Missing: $1"
+    return 1
+  fi
+}
+
+check_file() {
+  if [ -f "$1" ]; then
+    green "$1"
+    return 0
+  else
+    yellow "Missing: $1"
+    return 1
+  fi
+}
 
 doctor() {
   echo "🛠️ BookSmith Federation OS Doctor"
-  echo ""
 
-  echo "Repo root:"
-  echo "$ROOT"
-  echo ""
+  section "Paths"
+  echo "Script:     $SCRIPT"
+  echo "Script dir: $SCRIPT_DIR"
+  echo "Repo root:  $ROOT"
+  echo "AIFT root:  $AIFT_ROOT"
 
-  check_cmd() {
-    if command -v "$1" >/dev/null 2>&1; then
-      echo "✅ $1: $(command -v "$1")"
-    else
-      echo "❌ $1 missing"
-    fi
-  }
+  section "Tools"
+  check_cmd git || true
+  check_cmd node || true
+  check_cmd npm || true
+  check_cmd pnpm || true
 
-  check_dir() {
-    if [ -d "$1" ]; then
-      echo "✅ $1"
-    else
-      echo "⚠️ Missing: $1"
-    fi
-  }
-
-  check_cmd git
-  check_cmd node
-  check_cmd npm
-  check_cmd pnpm
-
-  echo ""
-  echo "Versions:"
+  section "Versions"
   git --version || true
   node -v || true
   npm -v || true
   pnpm -v || true
 
-  echo ""
-  echo "Federation repos:"
-  check_dir "$AIFT_ROOT/BookSmith-Federation-OS"
-  check_dir "$AIFT_ROOT/booksmith-ai"
-  check_dir "$AIFT_ROOT/AIFT-Forge"
-  check_dir "$AIFT_ROOT/AI-Freedom-Trust"
-  check_dir "$AIFT_ROOT/Aether_Coin_biozonecurrency"
+  section "Federation repos"
+  check_dir "$AIFT_ROOT/BookSmith-Federation-OS" || true
+  check_dir "$AIFT_ROOT/booksmith-ai" || true
+  check_dir "$AIFT_ROOT/AIFT-Forge" || true
+  check_dir "$AIFT_ROOT/AI-Freedom-Trust" || true
+  check_dir "$AIFT_ROOT/Aether_Coin_biozonecurrency" || true
+
+  section "OS folders"
+  check_dir "$ROOT/apps" || true
+  check_dir "$ROOT/apps/web-os" || true
+  check_dir "$ROOT/apps/marketplace" || true
+  check_dir "$ROOT/apps/node-agent" || true
+  check_dir "$ROOT/packages" || true
+  check_dir "$ROOT/packages/federation-core" || true
+  check_dir "$ROOT/packages/booksmith-bridge" || true
+  check_dir "$ROOT/docs" || true
+  check_dir "$ROOT/scripts" || true
+
+  section "Core files"
+  check_file "$ROOT/README.md" || true
+  check_file "$ROOT/package.json" || true
+  check_file "$ROOT/pnpm-workspace.yaml" || true
+  check_file "$ROOT/tsconfig.base.json" || true
+  check_file "$ROOT/federation.config.json" || true
+  check_file "$ROOT/scripts/forge" || true
+
+  section "Bridge files"
+  check_file "$ROOT/packages/booksmith-bridge/src/index.ts" || true
+  check_file "$ROOT/packages/booksmith-bridge/src/config.ts" || true
+  check_file "$ROOT/packages/booksmith-bridge/src/actions.ts" || true
+  check_file "$ROOT/packages/booksmith-bridge/src/reports.ts" || true
+
+  section "Canon files"
+  check_file "$ROOT/packages/federation-core/src/canon-intake.ts" || true
+  check_file "$ROOT/packages/federation-core/src/index.ts" || true
+
+  section "Git status"
+  if [ -d "$ROOT/.git" ]; then
+    cd "$ROOT"
+    git status --short
+  else
+    red "Repo root is not a git repository: $ROOT"
+  fi
 
   echo ""
-  echo "OS folders:"
-  check_dir "$ROOT/apps"
-  check_dir "$ROOT/packages"
-  check_dir "$ROOT/docs"
-  check_dir "$ROOT/scripts"
+  green "Doctor complete."
+}
 
+install_global() {
+  section "Installing forge command into PATH"
+
+  mkdir -p "$HOME/.local/bin"
+
+  ln -sf "$ROOT/scripts/forge" "$HOME/.local/bin/forge"
+  chmod +x "$ROOT/scripts/forge"
+
+  if ! echo ":$PATH:" | grep -q ":$HOME/.local/bin:"; then
+    echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
+    export PATH="$HOME/.local/bin:$PATH"
+    yellow "Added ~/.local/bin to ~/.bashrc"
+  fi
+
+  green "forge installed at $HOME/.local/bin/forge"
   echo ""
-  echo "Git status:"
+  echo "Run:"
+  echo "  source ~/.bashrc"
+  echo "  forge doctor"
+}
+
+init() {
+  section "Initializing Phase 0 folder structure"
+
   cd "$ROOT"
-  git status --short
 
+  mkdir -p apps/web-os/app
+  mkdir -p apps/marketplace
+  mkdir -p apps/node-agent
+
+  mkdir -p packages/federation-core/src
+  mkdir -p packages/storage-core/src
+  mkdir -p packages/marketplace-core/src
+  mkdir -p packages/wallet-core/src
+  mkdir -p packages/booksmith-bridge/src
+  mkdir -p packages/ui/src
+
+  mkdir -p docs
+  mkdir -p scripts
+
+  green "Phase 0 folders exist."
+
+  if [ ! -f "$ROOT/federation.config.json" ]; then
+    cat > "$ROOT/federation.config.json" <<'JSON'
+{
+  "name": "BookSmith Federation OS",
+  "slug": "booksmith-federation-os",
+  "phase": "0.1",
+  "role": "federation-desktop-os",
+  "canonRule": {
+    "userInput": "accepted-canon",
+    "aiOutput": "proposed-patch-until-approved"
+  },
+  "repositories": {
+    "os": "AIFreedomTrustFederation/BookSmith-Federation-OS",
+    "publishingEngine": "AIFreedomTrustFederation/booksmith-ai",
+    "forgeInfrastructure": "AIFreedomTrustFederation/AIFT-Forge",
+    "governance": "AIFreedomTrustFederation/AI-Freedom-Trust",
+    "economyProtocol": "AIFreedomTrustFederation/Aether_Coin_biozonecurrency",
+    "publicPortal": "AIFreedomTrustFederation/www.aifreedomtrust.com"
+  }
+}
+JSON
+    green "Created federation.config.json"
+  else
+    green "federation.config.json already exists"
+  fi
+}
+
+bridge() {
+  section "Creating BookSmith bridge foundation"
+
+  cd "$ROOT"
+  mkdir -p packages/booksmith-bridge/src
+
+  cat > packages/booksmith-bridge/package.json <<'JSON'
+{
+  "name": "@booksmith-federation-os/booksmith-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}
+JSON
+
+  cat > packages/booksmith-bridge/src/config.ts <<'TS'
+export type BooksmithAction =
+  | "system-health"
+  | "render-latex"
+  | "figure-registry"
+  | "figure-art-director"
+  | "bibliography-audit"
+  | "publication-gate"
+  | "publish";
+
+export interface BooksmithBridgeConfig {
+  booksmithAiPath: string;
+  defaultBookSlug: string;
+  allowedActions: BooksmithAction[];
+}
+
+export const defaultBooksmithBridgeConfig: BooksmithBridgeConfig = {
+  booksmithAiPath: "../booksmith-ai",
+  defaultBookSlug: "fhqcm",
+  allowedActions: [
+    "system-health",
+    "render-latex",
+    "figure-registry",
+    "figure-art-director",
+    "bibliography-audit",
+    "publication-gate",
+    "publish"
+  ]
+};
+TS
+
+  cat > packages/booksmith-bridge/src/actions.ts <<'TS'
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { defaultBooksmithBridgeConfig, type BooksmithAction } from "./config";
+
+const execFileAsync = promisify(execFile);
+
+export interface RunBooksmithActionInput {
+  action: BooksmithAction;
+  bookSlug?: string;
+}
+
+const actionToScript: Record<BooksmithAction, string> = {
+  "system-health": "system-health",
+  "render-latex": "render-latex",
+  "figure-registry": "figure-registry",
+  "figure-art-director": "figure-art-director",
+  "bibliography-audit": "bibliography-audit",
+  "publication-gate": "publication-gate",
+  publish: "publish"
+};
+
+export async function runBooksmithAction(input: RunBooksmithActionInput) {
+  const config = defaultBooksmithBridgeConfig;
+  const bookSlug = input.bookSlug ?? config.defaultBookSlug;
+
+  if (!config.allowedActions.includes(input.action)) {
+    throw new Error(`BookSmith action not allowed: ${input.action}`);
+  }
+
+  const script = actionToScript[input.action];
+
+  const { stdout, stderr } = await execFileAsync(
+    "npm",
+    ["run", script, "--", "--book", bookSlug],
+    {
+      cwd: config.booksmithAiPath,
+      shell: false
+    }
+  );
+
+  return {
+    action: input.action,
+    bookSlug,
+    stdout,
+    stderr
+  };
+}
+TS
+
+  cat > packages/booksmith-bridge/src/reports.ts <<'TS'
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { defaultBooksmithBridgeConfig, type BooksmithAction } from "./config";
+
+export interface BooksmithReport {
+  action: BooksmithAction;
+  bookSlug: string;
+  path: string;
+  data: unknown;
+}
+
+export async function readBooksmithReport(
+  action: BooksmithAction,
+  bookSlug = defaultBooksmithBridgeConfig.defaultBookSlug
+): Promise<BooksmithReport> {
+  const reportPath = join(
+    defaultBooksmithBridgeConfig.booksmithAiPath,
+    "outputs",
+    bookSlug,
+    `${action}.json`
+  );
+
+  const raw = await readFile(reportPath, "utf8");
+
+  return {
+    action,
+    bookSlug,
+    path: reportPath,
+    data: JSON.parse(raw)
+  };
+}
+TS
+
+  cat > packages/booksmith-bridge/src/index.ts <<'TS'
+export * from "./config";
+export * from "./actions";
+export * from "./reports";
+TS
+
+  green "BookSmith bridge foundation created."
+}
+
+canon() {
+  section "Creating Canon Intake Registry"
+
+  cd "$ROOT"
+  mkdir -p packages/federation-core/src
+
+  cat > packages/federation-core/src/canon-intake.ts <<'TS'
+export const CANON_RULE = {
+  userInput: "accepted-canon",
+  aiOutput: "proposed-patch-until-approved"
+} as const;
+
+export type CanonIntakeKind = "paste" | "upload";
+export type CanonSourceStatus = "accepted-canon";
+export type ProposedPatchStatus = "proposed" | "approved" | "rejected" | "applied";
+
+export interface CanonIntakeRecord {
+  id: string;
+  kind: CanonIntakeKind;
+  title: string;
+  status: CanonSourceStatus;
+  createdAt: string;
+  createdBy: string;
+  contentType: string;
+  sourceName?: string;
+  tags: string[];
+  checksum?: string;
+  notes?: string;
+}
+
+export interface ProposedPatchRecord {
+  id: string;
+  canonRecordId: string;
+  status: ProposedPatchStatus;
+  createdAt: string;
+  createdBy: "ai" | "human";
+  modelProvider?: string;
+  modelName?: string;
+  prompt?: string;
+  summary: string;
+  patch: string;
+}
+
+export interface CanonIntakeRegistry {
+  version: "0.1";
+  canonRule: typeof CANON_RULE;
+  canonRecords: CanonIntakeRecord[];
+  proposedPatches: ProposedPatchRecord[];
+}
+
+export function createEmptyCanonIntakeRegistry(): CanonIntakeRegistry {
+  return {
+    version: "0.1",
+    canonRule: CANON_RULE,
+    canonRecords: [],
+    proposedPatches: []
+  };
+}
+TS
+
+  cat > packages/federation-core/src/index.ts <<'TS'
+export * from "./canon-intake";
+TS
+
+  green "Canon Intake Registry created."
+}
+
+phase0() {
+  section "Running Phase 0 foundation"
+
+  init
+  canon
+  bridge
+
+  green "Phase 0 foundation complete."
+}
+
+dev() {
+  section "Starting Web OS dev server"
+
+  cd "$ROOT"
+
+  if command -v pnpm >/dev/null 2>&1; then
+    pnpm dev
+  else
+    red "pnpm missing. Install it first."
+    exit 1
+  fi
+}
+
+help() {
+  echo "BookSmith Federation OS Forge"
   echo ""
-  echo "✅ Doctor complete."
+  echo "Usage:"
+  echo "  forge <command>"
+  echo ""
+  echo "Commands:"
+  echo "  doctor          Check tools, paths, repos, and core files"
+  echo "  install-global  Install forge into ~/.local/bin"
+  echo "  init            Create/repair Phase 0 folder structure"
+  echo "  canon           Create Canon Intake Registry"
+  echo "  bridge          Create BookSmith bridge foundation"
+  echo "  phase0          Run init + canon + bridge"
+  echo "  dev             Start Web OS dev server"
+  echo "  help            Show this help"
 }
 
 case "$COMMAND" in
   doctor)
     doctor
     ;;
+  install-global)
+    install_global
+    ;;
+  init)
+    init
+    ;;
+  canon)
+    canon
+    ;;
+  bridge)
+    bridge
+    ;;
+  phase0)
+    phase0
+    ;;
+  dev)
+    dev
+    ;;
   help|--help|-h)
-    echo "BookSmith Federation OS Forge"
-    echo ""
-    echo "Usage:"
-    echo "  scripts/forge doctor"
-    echo ""
-    echo "Commands:"
-    echo "  doctor   Check repo, tools, and federation sibling repos"
+    help
     ;;
   *)
-    echo "Unknown command: $COMMAND"
-    echo "Run: scripts/forge help"
+    red "Unknown command: $COMMAND"
+    echo ""
+    help
     exit 1
     ;;
 esac
