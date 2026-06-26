@@ -1,0 +1,86 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -e
+
+COMMAND="${1:-help}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+AIFT_ROOT="$(cd "$ROOT/.." && pwd)"
+
+doctor() {
+  echo "🛠️ BookSmith Federation OS Doctor"
+  echo ""
+
+  echo "Repo root:"
+  echo "$ROOT"
+  echo ""
+
+  check_cmd() {
+    if command -v "$1" >/dev/null 2>&1; then
+      echo "✅ $1: $(command -v "$1")"
+    else
+      echo "❌ $1 missing"
+    fi
+  }
+
+  check_dir() {
+    if [ -d "$1" ]; then
+      echo "✅ $1"
+    else
+      echo "⚠️ Missing: $1"
+    fi
+  }
+
+  check_cmd git
+  check_cmd node
+  check_cmd npm
+  check_cmd pnpm
+
+  echo ""
+  echo "Versions:"
+  git --version || true
+  node -v || true
+  npm -v || true
+  pnpm -v || true
+
+  echo ""
+  echo "Federation repos:"
+  check_dir "$AIFT_ROOT/BookSmith-Federation-OS"
+  check_dir "$AIFT_ROOT/booksmith-ai"
+  check_dir "$AIFT_ROOT/AIFT-Forge"
+  check_dir "$AIFT_ROOT/AI-Freedom-Trust"
+  check_dir "$AIFT_ROOT/Aether_Coin_biozonecurrency"
+
+  echo ""
+  echo "OS folders:"
+  check_dir "$ROOT/apps"
+  check_dir "$ROOT/packages"
+  check_dir "$ROOT/docs"
+  check_dir "$ROOT/scripts"
+
+  echo ""
+  echo "Git status:"
+  cd "$ROOT"
+  git status --short
+
+  echo ""
+  echo "✅ Doctor complete."
+}
+
+case "$COMMAND" in
+  doctor)
+    doctor
+    ;;
+  help|--help|-h)
+    echo "BookSmith Federation OS Forge"
+    echo ""
+    echo "Usage:"
+    echo "  scripts/forge doctor"
+    echo ""
+    echo "Commands:"
+    echo "  doctor   Check repo, tools, and federation sibling repos"
+    ;;
+  *)
+    echo "Unknown command: $COMMAND"
+    echo "Run: scripts/forge help"
+    exit 1
+    ;;
+esac
