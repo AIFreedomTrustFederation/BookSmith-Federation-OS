@@ -55,7 +55,10 @@ jobs:
       - name: Build workspaces
         run: pnpm run build
 
-      - name: Regression-test homepage smoke gate
+      - name: Validate federation configuration contract
+        run: python3 -B scripts/validate_contracts.py
+
+      - name: Regression-test local contracts and homepage smoke gate
         run: python3 -B -m unittest discover -s tests -v
 
       - name: Smoke-test web home page
