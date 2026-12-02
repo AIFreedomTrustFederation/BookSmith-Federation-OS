@@ -1,135 +1,71 @@
-# BookSmith Federation OS Roadmap
+# BookSmith Federation OS — Development Roadmap
 
-This roadmap organizes the work around the OS as the federation desktop. BookSmith remains one built-in application and publishing engine rather than the name of the whole platform.
+Status: approved development direction; milestones below are targets, not claims of implementation. Current baseline is the Phase 0.1 informational shell. Preserve BookSmith as the flagship publishing application and booksmith-ai as its canonical engine; integrate with the broader AIFT desktop rather than duplicate its host OS.
 
-## Phase 0 — Foundation
+## Phase 0 — Architecture and integration contracts
 
-Goal: establish the minimum local-first desktop operating environment.
+- Inventory existing capabilities, licenses, dependencies and exact source revisions.
+- Define versioned, portable publication projects: manuscript, research, sources, citations/BibTeX, figures, diagrams, LaTeX, proofs, editions, permissions, provenance, memory, reviews, artifacts and verification.
+- Define executable interfaces with booksmith-ai (publishing), AIFT-Genesis (identity/consent), AIFT-Forge (components/providers), AIFT-OS and Runtime (host lifecycle), TheMindofAll/Aetherion (local intelligence), OpenMontage (multimedia) and VPS (optional hosting).
+- Establish local-first threat model, migration, recovery, accessibility and acceptance contracts before implementing features.
 
-- Desktop shell
-- Window manager
-- Dock
-- App launcher
-- User workspace
-- Settings
-- Local-first storage
+Exit: schemas and interface tests validate portable projects, ownership boundaries and unavailable-provider behavior; no placeholder is counted as operational.
 
-### Exit criteria
+## Phase 1 — Complete local publishing lifecycle
 
-- A user can open the OS shell.
-- Apps can be represented as launchable modules.
-- Workspace state can be stored locally.
-- Settings can be read and updated.
-- The UI clearly separates the operating system from individual apps.
+- Implement persistent local library, manuscript editor, import/export, search, atomic saves, version history and recovery.
+- Connect the actual booksmith-ai engine through a versioned local adapter; preserve its scholarly gate rather than duplicate it.
+- Deliver Receive → Inspect → Name → Propose → Consent → Act → Verify → Record → Return for a real publication.
+- Produce LaTeX, bibliography, PDF and durable build evidence; keep release separate from compilation.
 
-## Phase 1 — Knowledge
+Exit: an offline user creates, edits, saves, closes, reopens, compiles and verifies a real project; failures, restart recovery and export/reimport are tested end to end. No external publication occurs without approval.
 
-Goal: make the OS useful for collecting, browsing, searching, and reasoning over knowledge sources.
+## Phase 2 — Professional workspace
 
-- Library Studio
-- Manuscript Studio
-- AI Chat
-- Upload Center
-- Google Drive integration
-- GitHub integration
-- Local filesystem browser
-- Search
+- Integrate library, manuscript, intake, research, citation, figure, diagram, proof and publishing studios around the same project.
+- Provide responsive desktop/tablet/Android navigation, split editor/PDF preview, global search, version comparison, accessible typography, Living Spectrum and optional calm mode.
+- Reuse host launcher, settings, window management and lifecycle interfaces where available; retain standalone local operation.
 
-### Exit criteria
+Exit: browser integration tests demonstrate actual editing, persistence, navigation, preview and recovery, not merely rendered controls.
 
-- A user can create or open a library workspace.
-- A user can import or register manuscripts, documents, and source material.
-- A user can search across local workspace records.
-- AI chat can reason over selected user-approved context.
-- Cloud and GitHub integrations remain optional adapters.
+## Phase 3 — Aetherion and scholarly intelligence
 
-## Phase 2 — Publishing
+- Local AI by default; explicit scope and provider consent for external processing. Persistent project memory and provenance-aware knowledge graph across publications.
+- Human-approved patches, verified quotations with source locations, bibliographic metadata, claim/evidence distinction, source rights and citation styles (APA 7, Chicago, MLA, IEEE).
+- First-compile readiness: invoke the canonical engine preflight, reproducible independent builds, PDF layout/accessibility checks, human visual proof and rights review. Missing evidence remains draft.
 
-Goal: connect the OS to the publishing engine and make BookSmith a first-class built-in app.
+Exit: positive and negative fixtures demonstrate citation/quote checks, consent, rejected patches, reproducible artifacts and engine evidence; AI cannot approve its own release.
 
-- BookSmith AI integration
-- Figure Studio
-- Citation Studio
-- Proof Studio
-- Publishing Studio
-- Release Manager
+## Phase 4 — Sovereignty and federation
 
-### Exit criteria
+- Implement optional local filesystem, GitHub, Drive and federation-node adapters; explicit sync, conflict resolution, encrypted backup and recovery.
+- Integrate trust identity and granular authorization for individuals and overlapping community, Indigenous nation, organizational and jurisdictional rights; do not assume one authority owns all data.
+- Default-deny training and external processing; portable exports, retention/deletion policy, revocation where feasible, audit trails and least privilege.
 
-- BookSmith projects can be opened from the OS.
-- Manuscripts can move through proofing and publishing workflows.
-- Figures, citations, proofs, and releases have visible provenance.
-- Publishing actions produce inspectable release records.
+Exit: independent tests prove access denial, opt-out, conflict recovery, restore and export without a hosted provider. Security-sensitive changes require designated review.
 
-## Phase 3 — Federation
+## Phase 5 — Distribution and federation economy
 
-Goal: let users and organizations manage federated repositories, shared libraries, identities, and sync relationships.
+- Support scholarly, literary, technical, governance, educational, multimedia and living publications; progressively add PDF, LaTeX, EPUB, HTML, Markdown, DOCX and accessible/multimedia outputs with format-specific tests.
+- Implement author-controlled catalogs, release records, rights/licensing, storefronts, orders and royalty accounting.
+- Keep FractalCoin and existing federation currency/treasury interfaces modular; model transparent recursive trust benefits starting with the individual. No live custody, settlement, pricing or release without explicit authorization.
 
-- Repository Manager
-- Federation Hub
-- Organization management
-- Shared libraries
-- Synchronization
-- Identity
+Exit: sandbox tests prove rights checks, consent, accounting reconciliation and reversible distribution preparation; live integrations require separate acceptance and governance approval.
 
-### Exit criteria
+## Phase 6 — Operational acceptance and continuity
 
-- A user can connect or create repository-backed workspaces.
-- Organizations and trust identities can be represented.
-- Shared libraries can be discovered or registered.
-- Sync is explicit, reviewable, and reversible.
+- Verify supported desktop and Android installation, updates, rollback, offline behavior, accessibility, recovery and physical-device acceptance.
+- Use the existing Federation Automation App for durable queues, execution supervision and independent evidence validation; no prompt-only completion gate.
+- Maintain exact-commit CI, executable unit/integration/end-to-end tests, artifact checksums and capability documentation derived from verified behavior.
 
-## Phase 4 — Marketplace
+Exit: independent acceptance demonstrates the complete publication lifecycle on each claimed supported target; untested targets remain explicitly unverified.
 
-Goal: create the author/publisher marketplace layer for books, licenses, storefronts, and analytics.
+## Cross-phase rules
 
-- Author dashboard
-- Publisher dashboard
-- Storefronts
-- Licensing
-- Orders
-- Royalties
-- Analytics
+Build one complete vertical slice before expanding studios. Preserve open formats, local ownership, non-commercial open-source direction, backward compatibility and explicit release consent. Routine reversible changes may go to the default branch only after relevant validation and when protections permit; governance, identity, security-sensitive, destructive and financial changes require appropriate approval. Record exact SHA, commands, exit codes, artifacts, limitations and recovery steps. Do not mark milestones complete based on plans, README claims or UI mockups.
 
-### Exit criteria
+## Product naming
 
-- Published works can become marketplace listings.
-- Authors and publishers can manage storefront metadata.
-- Orders, licenses, and royalties can be tracked.
-- Analytics can be displayed without compromising author sovereignty.
-
-## Phase 5 — Federation Economy
-
-Goal: connect marketplace activity to the federation economy while keeping the economic protocol modular.
-
-- Wallets
-- Treasury
-- Organization accounting
-- Biozone currency integration
-- Marketplace settlement
-- Trust governance
-
-### Exit criteria
-
-- Wallet and treasury interfaces exist as modular adapters.
-- Marketplace settlement can be tracked through conventional and federation-native rails.
-- Organization accounting and governance actions produce audit records.
-- Biozone currency integration remains separate from the publishing engine.
-
-## Product naming rule
-
-Use **BookSmith Federation OS** for the operating environment.
-
-Use **BookSmith** or **BookSmith AI** for the publishing application and engine.
-
-This keeps the long-term architecture clean:
-
-```text
-Operating system: BookSmith Federation OS
-Flagship app:     BookSmith
-Engine:           booksmith-ai
-Infrastructure:   AIFT-Forge
-Governance:       AI-Freedom-Trust
-Economy:          Aether_Coin_biozonecurrency
-Public portal:    www.aifreedomtrust.com
-```
+BookSmith Federation OS: sovereign knowledge creation, preservation and publishing workspace.
+BookSmith / BookSmith AI: flagship publishing application; booksmith-ai is the canonical engine.
+AIFT-OS: broader host operating environment. AI-Freedom-Trust: governance. Aether_Coin_biozonecurrency: existing economic integration boundary. www.aifreedomtrust.com: public portal.
