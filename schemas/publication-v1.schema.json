@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aifreedomtrust.com/schemas/publication-v1.json",
+  "title": "Portable draft publication",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "title",
+    "status"
+  ],
+  "properties": {
+    "schema": {
+      "const": "aift.publication.v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "status": {
+      "const": "draft"
+    }
+  },
+  "additionalProperties": false
+}
