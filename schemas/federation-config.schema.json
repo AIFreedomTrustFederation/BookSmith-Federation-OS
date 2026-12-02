@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "$schema",
+    "name",
+    "slug",
+    "phase",
+    "role",
+    "canonRule",
+    "repositories",
+    "apps",
+    "packages"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "const": "./schemas/federation-config.schema.json"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "phase": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "type": "string",
+      "minLength": 1
+    },
+    "canonRule": {
+      "type": "object",
+      "required": [
+        "userInput",
+        "aiOutput"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "userInput": {
+          "const": "accepted-canon"
+        },
+        "aiOutput": {
+          "const": "proposed-patch-until-approved"
+        }
+      }
+    },
+    "repositories": {
+      "type": "object",
+      "required": [
+        "os",
+        "publishingEngine",
+        "forgeInfrastructure",
+        "governance",
+        "economyProtocol",
+        "publicPortal"
+      ],
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+      }
+    },
+    "apps": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "packages": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}
