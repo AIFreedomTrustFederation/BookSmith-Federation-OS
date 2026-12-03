@@ -70,3 +70,14 @@ class EvidenceTests(unittest.TestCase):
         self.write("acceptance-report.json",a)
         with self.assertRaises(ValueError):
             evidence.import_evidence(self.book,self.run)
+
+    def test_verify_only_preserves_existing_edition_and_checks_source(self):
+        evidence.import_evidence(self.book,self.run)
+        target=self.book/"verification"/self.digest/"receipt.json"
+        original=target.read_bytes()
+        receipt=evidence.import_evidence(self.book,self.run,verify_only=True,expected_source="source")
+        self.assertEqual(receipt["status"],"TECHNICAL_EVIDENCE_VERIFIED")
+        self.assertEqual(target.read_bytes(),original)
+        with self.assertRaises(ValueError):
+            evidence.import_evidence(self.book,self.run,verify_only=True,expected_source="wrong")
+        self.assertEqual(target.read_bytes(),original)
