@@ -132,3 +132,11 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.request(route),(200,payload))
         (proof/"main.pdf").write_bytes(b"changed")
         self.assertEqual(self.request(route)[0],400)
+
+    def test_snapshot_export_uses_local_private_directory(self):
+        status,r=self.request("/api/snapshot",{"project":self.key})
+        self.assertEqual(status,201)
+        archive=Path(r["path"])
+        self.assertEqual(archive.parent,self.library/".snapshots")
+        self.assertEqual(sha(archive.read_bytes()),r["sha256"])
+        self.assertGreater(r["files"],0)
