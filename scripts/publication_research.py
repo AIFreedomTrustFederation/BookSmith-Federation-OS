@@ -4,7 +4,6 @@ import http.client
 import json
 from pathlib import Path
 import time
-from urllib.parse import urlsplit
 import uuid
 
 from publication_project import inspect, atomic_write
@@ -55,8 +54,14 @@ def local_chat(model,prompt,context,timeout=60):
         raw=response.read(MAX_RESPONSE+1)
         if response.status!=200 or len(raw)>MAX_RESPONSE:
             raise ValueError("Local model returned an unavailable or oversized response")
-        result=json.loads(raw)
-        return bounded(result["choices"][0]["message"]["content"],MAX_TEXT,"model proposal")
+        try:
+            result=json.loads(raw)
+            content=result["choices"][0]["message"]["content"]
+        except (ValueError,KeyError,IndexError,TypeError) as exc:
+            raise ValueError("Local model response does not contain a proposal") from exc
+        return bounded(content,MAX_TEXT,"model proposal")
+    except http.client.HTTPException as exc:
+        raise ValueError("Local model HTTP request failed") from exc
     finally:
         conn.close()
 
@@ -82,7 +87,7 @@ def list_records(root):
                 continue
             try:
                 record=json.loads(file.read_text(encoding="utf-8"))
-                if record.get("schema")==schema and record.get("id")==file.stem and record.get("projectId")==manifest["id"]:
+                if isinstance(record,dict) and record.get("schema")==schema and record.get("id")==file.stem and record.get("projectId")==manifest["id"]:
                     results[key].append(record)
             except (OSError,ValueError,AttributeError):
                 continue
