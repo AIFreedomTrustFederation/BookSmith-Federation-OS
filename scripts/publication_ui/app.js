@@ -46,6 +46,11 @@ function controls(){
   $("save-draft").disabled=busy||!draftDirty();
   $("save-source").disabled=busy||!sourceDirty();
   $("compile").disabled=busy||!detail?.compileEnabled||!!detail?.active||!loadedSource||sourceDirty();
+  $("source-select").disabled=busy;
+  $("file-select").disabled=busy;
+  $("draft-text").readOnly=busy;
+  $("source-text").readOnly=busy;
+  $("title").disabled=busy;
   $("draft-state").textContent=draftDirty()?"Unsaved changes":"Saved local draft";
 }
 function view(name){
@@ -154,6 +159,7 @@ $("save-draft").addEventListener("click",()=>act(async()=>{
   draftBase=r.currentSha256;
   // Refresh history without overwriting unsaved LaTeX changes.
   const next=await json("/api/project?"+query({project:selected}));
+  if(next.sha256!==r.currentSha256)throw Error("Draft changed after save; reopen before editing again.");
   detail.text=next.text;detail.sha256=next.sha256;draftBase=next.sha256;detail.history=next.history;
   renderHistory();text("status","Draft revision saved.");
 }));
