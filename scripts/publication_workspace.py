@@ -1,5 +1,6 @@
 """Loopback-only, single-operator Phase 1 publication workspace."""
 import argparse
+import fcntl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -19,6 +20,7 @@ from publication_latex_edit import edit_source
 from publication_snapshot import export_snapshot
 from publication_accessible import build_accessible
 from publication_evidence import import_evidence
+from publication_research import add_source, propose, list_records
 import tempfile
 
 HEX = re.compile(r"[0-9a-f]{64}")
@@ -45,7 +47,7 @@ def regular_inside(root, p):
     return p
 
 class Workspace:
-    def __init__(self, library, extra=(), provider=None, revision=None, epoch="946684800", accessible_slug=None):
+    def __init__(self, library, extra=(), provider=None, revision=None, epoch="946684800", accessible_slug=None, model=None):
         self.library = Path(library)
         if self.library.is_symlink() or not self.library.is_dir():
             raise ValueError("Existing private library directory required")
@@ -58,6 +60,7 @@ class Workspace:
         self.revision = revision
         self.epoch = str(epoch)
         self.accessible_slug = accessible_slug
+        self.model = model
         if accessible_slug is not None and not re.fullmatch(r"[a-z0-9][a-z0-9-]*",accessible_slug):
             raise ValueError("Invalid accessibility compatibility slug")
         if self.provider is not None:
@@ -320,7 +323,7 @@ class Workspace:
                 "history":project.history(p),"sources":self.sources(p),"proofs":self.proofs(p),
                 "jobs":self.jobs(p),"compileEnabled":self.provider is not None,"active":self.active,
                 "accessibleEnabled":self.provider is not None and self.accessible_slug is not None,
-                "storage":self.storage(p)}
+                "storage":self.storage(p),"research":list_records(p),"modelEnabled":self.model is not None}
 
 class LocalServer(ThreadingHTTPServer):
     daemon_threads=True
@@ -419,6 +422,14 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path=="/api/create":
                     return self.json(201,w.create(data.get("title")))
                 p=w.get(data["project"])
+                if self.path=="/api/research-note":
+                    return self.json(201,add_source(p,data["title"],data.get("locator",""),data.get("notes","")))
+                if self.path=="/api/propose":
+                    if not w.model:
+                        raise ValueError("Local model is not configured")
+                    if w.active is not None:
+                        raise ValueError("Wait for the current local compilation")
+                    return self.json(201,propose(p,w.model,data["prompt"],data.get("context","")))
                 if self.path=="/api/save":
                     if not isinstance(data["text"],str) or not HEX.fullmatch(data["expected"]):
                         raise ValueError("Invalid draft or digest")
@@ -456,9 +467,20 @@ def main():
     p.add_argument("--epoch",default="946684800")
     p.add_argument("--port",type=int,default=8796)
     p.add_argument("--accessible-slug")
+    p.add_argument("--model",help="Explicit local llama.cpp model name at 127.0.0.1:8080")
     a=p.parse_args()
     os.umask(0o077)
-    w=Workspace(a.library,a.project,a.provider,a.revision,a.epoch,a.accessible_slug)
+    # Hold the library lock for the entire process lifetime, including worker shutdown.
+    if a.library.is_symlink() or not a.library.is_dir():
+        raise ValueError("Existing private library required")
+    fd=os.open(a.library/".workspace.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    try:
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except (OSError,AttributeError):
+        os.close(fd)
+        raise SystemExit("Library lock unavailable or another workspace owns this library")
+    # Keep the descriptor open until process exit; no second runtime over this library.
+    w=Workspace(a.library,a.project,a.provider,a.revision,a.epoch,a.accessible_slug,a.model)
     with LocalServer(w,a.port) as server:
         print("BookSmith local workspace: "+server.origin,flush=True)
         try:
