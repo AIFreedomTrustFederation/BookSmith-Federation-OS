@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="booksmith-session" content="__LOCAL_SESSION__">
+<title>BookSmith Federation OS | Local Studio</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#studio">Skip to publication studio</a>
+<header class="masthead">
+  <div class="brand"><span class="mark" aria-hidden="true">B</span><div><span class="eyebrow">AI Freedom Trust Federation</span><h1>BookSmith <span>Federation OS</span></h1></div></div>
+  <div class="local"><span aria-hidden="true">●</span> Private local workspace</div>
+</header>
+<div class="shell">
+<aside class="library" aria-labelledby="library-heading">
+  <p class="eyebrow">Your knowledge</p><h2 id="library-heading">Library</h2>
+  <label for="search">Find a publication</label><input id="search" type="search" placeholder="Search titles">
+  <div id="library-list"></div>
+  <form id="create-form"><label for="title">New publication</label><input id="title" required maxlength="250" placeholder="Publication title"><button type="submit">Create draft</button></form>
+</aside>
+<main id="studio" tabindex="-1">
+  <section class="welcome" id="welcome"><p class="eyebrow">Author sovereignty</p><h2>Your work, your knowledge.</h2><p>Choose an existing publication or create a private local draft. Your manuscript and proof files remain on this device.</p></section>
+  <section id="publication" hidden>
+    <p class="eyebrow">Local publication · Draft</p><h2 id="book-title"></h2>
+    <p id="book-id" class="muted mono"></p>
+    <nav class="tabs" aria-label="Publication sections">
+      <button data-view="draft" aria-pressed="true">Manuscript</button>
+      <button data-view="latex" aria-pressed="false">LaTeX &amp; sources</button>
+      <button data-view="proofs" aria-pressed="false">Proofs &amp; jobs</button>
+    </nav>
+    <section id="draft" class="panel">
+      <h3>Markdown working draft</h3><p class="muted">Distinct from the canonical LaTeX source. Saving here does not change a verified edition.</p>
+      <label for="draft-text">Manuscript text</label><textarea id="draft-text" rows="18" spellcheck="true"></textarea>
+      <div class="actions"><button id="save-draft">Save revision</button><span id="draft-state"></span></div>
+      <h3>Revision recovery</h3><div id="history"></div>
+    </section>
+    <section id="latex" class="panel" hidden>
+      <h3>Canonical source revisions</h3><p class="muted">Choose an exact source snapshot. Editing creates a derivative draft and preserves its parent.</p>
+      <label for="source-select">Source SHA-256</label><select id="source-select"></select>
+      <label for="file-select">Source file</label><select id="file-select"></select>
+      <label for="source-text">LaTeX or bibliography</label><textarea id="source-text" rows="18" spellcheck="false"></textarea>
+      <div class="actions"><button id="save-source">Create derivative revision</button><button class="secondary" id="compile">Compile selected snapshot</button></div>
+      <p id="source-state" class="muted"></p>
+    </section>
+    <section id="proofs" class="panel" hidden>
+      <h3>Verified proofs</h3><p class="muted">Technical evidence is distinct from editorial approval and publication authorization.</p><div id="proof-list"></div>
+      <h3>Local compilation jobs</h3><button id="refresh" class="secondary">Refresh status</button><div id="jobs"></div>
+    </section>
+  </section>
+  <p role="status" aria-live="polite" id="status"></p><p role="alert" id="error"></p>
+</main>
+</div>
+<footer>Local-first · Human-controlled · No external publication</footer>
+</body>
+</html>
