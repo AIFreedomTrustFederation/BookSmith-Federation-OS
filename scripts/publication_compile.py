@@ -1,5 +1,7 @@
 """Compile an explicitly trusted canonical LaTeX snapshot as a local draft proof."""
 import argparse
+from contextvars import ContextVar
+import time
 import hashlib
 import json
 import os
@@ -17,13 +19,36 @@ SLUG="local-proof"
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
+# Cancellation applies only to subprocesses launched by this execution context.
+CANCEL_EVENT = ContextVar("publication_cancel_event",default=None)
+
+class BuildCancelled(RuntimeError):
+    pass
+
+def check_cancelled():
+    event=CANCEL_EVENT.get()
+    if event is not None and event.is_set():
+        raise BuildCancelled("Local build cancelled by operator")
+
 def run_stage(argv, cwd, log, timeout, env):
+    check_cancelled()
+    deadline=time.monotonic()+timeout
     with log.open("xb") as output:
         proc=subprocess.Popen(argv,cwd=cwd,stdin=subprocess.DEVNULL,stdout=output,
                               stderr=subprocess.STDOUT,env=env,start_new_session=True)
         try:
-            status=proc.wait(timeout=timeout)
+            while True:
+                check_cancelled()
+                remaining=deadline-time.monotonic()
+                if remaining<=0:
+                    raise subprocess.TimeoutExpired(argv,timeout)
+                try:
+                    status=proc.wait(timeout=min(.25,remaining))
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
         except BaseException:
+            # Only signal the process group created by this Popen call.
             try:
                 os.killpg(proc.pid,signal.SIGTERM)
             except ProcessLookupError:
@@ -32,7 +57,6 @@ def run_stage(argv, cwd, log, timeout, env):
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 pass
-            # Descendants may survive the leader; terminate the process group.
             try:
                 os.killpg(proc.pid,signal.SIGKILL)
             except ProcessLookupError:
@@ -41,6 +65,7 @@ def run_stage(argv, cwd, log, timeout, env):
             raise
     if status!=0:
         raise RuntimeError("stage failed (exit %s): %s"%(status,log))
+    check_cancelled()
 
 def verify_proof(pdf,expected_source):
     result=json.loads((pdf/"booksmith-reproducible-build.json").read_text())
@@ -130,6 +155,8 @@ def compile_proof(project, provider, revision, digest, epoch, timeout=1900):
         if source_digest(source_records(source))!=digest:
             raise ValueError("project source changed during compilation")
         report.update(status="DRAFT_PROOF_VERIFIED",pdf=str(pdf/"main.pdf"))
+    except BuildCancelled as exc:
+        report.update(status="CANCELLED",error=str(exc))
     except Exception as exc:
         report["error"]=str(exc)
     finally:
