@@ -140,3 +140,41 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(archive.parent,self.library/".snapshots")
         self.assertEqual(sha(archive.read_bytes()),r["sha256"])
         self.assertGreater(r["files"],0)
+
+    def test_storage_research_and_interrupted_acknowledgment(self):
+        route="/api/project?project="+self.key
+        status,d=self.request(route)
+        self.assertEqual(status,200)
+        self.assertFalse(d["storage"]["automaticDeletion"])
+        self.assertGreater(d["storage"]["freeBytes"],0)
+        self.assertFalse(d["modelEnabled"])
+        self.assertEqual(self.request("/api/propose",{"project":self.key,"prompt":"Edit","context":""})[0],400)
+        status,n=self.request("/api/research-note",{"project":self.key,"title":"Test note","locator":"doi:example","notes":"Unverified"})
+        self.assertEqual(status,201)
+        self.assertEqual(self.request(route)[1]["research"]["sources"],[n])
+        digest=self.make_source()
+        j={"id":"a"*32,"projectId":self.key,"status":"INTERRUPTED_INSPECTION_REQUIRED","sourceDigest":digest,"created":1}
+        self.w.write_job(self.book,j)
+        self.assertEqual(self.request("/api/acknowledge-job",{"project":self.key,"job":j["id"],"confirmed":False})[0],400)
+        self.assertEqual(self.request("/api/acknowledge-job",{"project":self.key,"job":j["id"],"confirmed":True})[1]["status"],"INTERRUPTED_ACKNOWLEDGED")
+        self.assertEqual(self.request("/api/cancel-job",{"project":self.key,"job":j["id"]})[0],400)
+
+    def test_accessible_job_requires_canonical_source_association(self):
+        digest=self.make_source()
+        self.w.provider=self.base
+        self.w.revision="b"*40
+        self.w.accessible_slug="fixture"
+        proof="draft-build-test"
+        with patch.object(self.w,"proof",return_value=(self.base/"main.pdf",{"sourceDigest":"a"*64})):
+            self.assertEqual(self.request("/api/compile-accessible",{"project":self.key,"digest":digest,"proof":proof})[0],400)
+        with patch.object(self.w,"proof",return_value=(self.base/"main.pdf",{"sourceDigest":digest})),patch.object(ui,"build_accessible",return_value={"status":"ACCESSIBLE_PROOF_MACHINE_VERIFIED","pdfSha256":"c"*64"}) as build:
+            status,j=self.request("/api/compile-accessible",{"project":self.key,"digest":digest,"proof":proof})
+            self.assertEqual(status,202)
+            for _ in range(100):
+                with self.w.lock:
+                    if self.w.active is None:
+                        break
+                time.sleep(.02)
+            self.assertIsNone(self.w.active)
+            self.assertEqual(self.w.jobs(self.book)[0]["status"],"VERIFIED")
+            build.assert_called_once_with(self.book.resolve(),self.book.resolve()/"proofs"/proof,self.base,"b"*40,"fixture")
