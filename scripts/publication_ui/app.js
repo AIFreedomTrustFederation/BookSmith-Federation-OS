@@ -27,6 +27,11 @@ async function json(path,data){return (await api(path,data)).json();}
 function draftDirty(){return detail&&$("draft-text").value!==detail.text;}
 function sourceDirty(){return loadedSource!==null&&$("source-text").value!==sourceText;}
 function confirmDiscard(){return !(draftDirty()||sourceDirty())||window.confirm("Discard unsaved changes? Saved revisions remain available.");}
+function libraryOpen(open){
+  document.body.classList.toggle("library-closed",!open);
+  $("library-toggle").setAttribute("aria-expanded",String(open));
+  $("library-toggle").textContent=open?"Hide library":"Library";
+}
 function renderLibrary(){
   const p=$("library-list");p.replaceChildren();
   const q=$("search").value.trim().toLowerCase();
@@ -36,6 +41,9 @@ function renderLibrary(){
     const el=button(p,b.title,async()=>{
       if(!confirmDiscard())return;
       await openProject(b.id);
+      libraryOpen(false);
+      $("studio").focus({preventScroll:true});
+      $("studio").scrollIntoView({block:"start"});
     });
     el.className="book-button";el.setAttribute("aria-current",String(b.id===selected));
   }
@@ -65,14 +73,24 @@ function view(name){
 async function openProject(id,preferred){
   const next=await json("/api/project?"+query({project:id}));
   if(selected!==id){for(const field of ["research-title","research-locator","research-notes","model-prompt","model-context"])$(field).value="";}
+  const changed=selected!==id;
   selected=id;detail=next;draftBase=next.sha256;
   $("welcome").hidden=true;$("publication").hidden=false;
   text("book-title",next.project.title);text("book-id",next.project.id);
   $("draft-text").value=next.text;
   renderHistory();renderProofs();renderResearch();renderLibrary();
   const sel=$("source-select");sel.replaceChildren();
-  for(const s of next.sources.filter(x=>!x.error))option(sel,s.digest,s.digest);
-  if(preferred&&next.sources.some(s=>s.digest===preferred&&!s.error))sel.value=preferred;
+  const sources=next.sources.filter(x=>!x.error);
+  const linked=new Set(next.proofs.filter(p=>!p.error).map(p=>p.sourceDigest));
+  for(const s of sources)option(sel,s.digest,(linked.has(s.digest)?"Proof-associated source":"Draft source")+" · "+s.digest.slice(0,12));
+  const chosen=preferred||sources.find(s=>linked.has(s.digest))?.digest;
+  if(chosen&&sources.some(s=>s.digest===chosen))sel.value=chosen;
+  text("publication-summary",sources.length+" source revision"+(sources.length===1?"":"s")+" · "+next.proofs.filter(p=>!p.error).length+" verified proof"+(next.proofs.filter(p=>!p.error).length===1?"":"s"));
+  text("draft-explanation",sources.length?"These optional Markdown notes are separate from the imported LaTeX manuscript. Open Manuscript to edit the actual book.":"Your editable Markdown draft. Save revisions to preserve your writing.");
+  const draftTab=document.querySelector('[data-view="draft"]');
+  draftTab.textContent=sources.length?"Notes":"Draft";
+  if(changed){view(sources.length?"latex":"draft");libraryOpen(false);}
+
   loadedSource=null;loadedFile=null;sourceText="";sourceBase="";
   await loadFiles();
   controls();
@@ -94,7 +112,13 @@ async function loadFiles(){
   const digest=$("source-select").value;
   const s=detail?.sources.find(x=>x.digest===digest&&!x.error);
   const sel=$("file-select");sel.replaceChildren();
-  for(const f of s?.files||[])option(sel,f.path,f.path);
+  const files=s?.files||[];
+  const ordered=[...files].sort((a,b)=>{
+    const rank=x=>x.path.startsWith("chapters/")?0:x.path==="main.tex"?1:x.path.endsWith(".tex")?2:3;
+    return rank(a)-rank(b)||a.path.localeCompare(b.path);
+  });
+  for(const f of ordered)option(sel,f.path,f.path.replace(/^chapters\//,"").replace(/\.tex$/,"").replaceAll("-"," "));
+  text("source-digest",digest||"No source snapshot");
   await loadSource();
 }
 async function loadSource(){
@@ -107,16 +131,17 @@ async function loadSource(){
   const r=await json("/api/source?"+query({project:selected,digest,file}));
   loadedSource=digest;loadedFile=file;sourceBase=r.sha256;sourceText=r.text;
   $("source-text").disabled=false;$("source-text").value=r.text;
-  text("source-state","Verified source file · "+r.sha256);controls();
+  text("source-state","Source integrity checked · "+file);controls();
 }
 function renderProofs(){
   const root=$("proof-list");root.replaceChildren();
   if(!detail.proofs.length)record(root,"No verified proofs yet","Select a canonical source and compile a draft.");
   for(const proof of detail.proofs){
     const counts=proof.validatorCounts;
-    const desc=proof.error?"Inspect local proof records.":proof.sha256+(proof.pages?" · "+proof.pages+" pages":"")+(counts?" · Imported machine checks: "+counts.passedChecks+" passed, "+counts.failedChecks+" failed":"");
+    const desc=proof.error?"Inspect local proof records.":"SHA-256 "+proof.sha256.slice(0,12)+"…"+(proof.pages?" · "+proof.pages+" pages":"")+(counts?" · Machine checks: "+counts.passedChecks+" passed, "+counts.failedChecks+" failed":"");
     const el=record(root,proof.label,desc);
     if(!proof.error){
+      const provenance=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Artifact provenance";provenance.append(summary);record(provenance,"PDF SHA-256",proof.sha256);record(provenance,"Source SHA-256",proof.sourceDigest||"Not associated");el.append(provenance);
       if(proof.kind==="canonical"&&detail.accessibleEnabled)button(el,"Build accessible edition",async()=>{
         if(!window.confirm("Run the full local PDF/UA-2 and mathematical validation pipeline?"))return;
         await json("/api/compile-accessible",{project:selected,digest:proof.sourceDigest,proof:proof.key});
@@ -178,6 +203,7 @@ async function act(fn){
   try{await fn();}catch(e){text("error",String(e.message||e));}
   finally{busy=false;controls();}
 }
+$("library-toggle").addEventListener("click",()=>{libraryOpen(document.body.classList.contains("library-closed"));});
 $("search").addEventListener("input",renderLibrary);
 $("create-form").addEventListener("submit",e=>{e.preventDefault();act(async()=>{
   if(!confirmDiscard())return;
@@ -208,7 +234,10 @@ $("file-select").addEventListener("change",()=>act(async()=>{
 $("save-source").addEventListener("click",()=>act(async()=>{
   if(draftDirty()){text("status","Save the Markdown draft before creating a source revision.");return;}
   const r=await json("/api/edit-source",{project:selected,digest:loadedSource,file:loadedFile,text:$("source-text").value,expected:sourceBase});
-  await openProject(selected,r.sourceDigest);text("status","Derivative source created. The original edition is preserved.");
+  const file=loadedFile;
+  await openProject(selected,r.sourceDigest);
+  if([...$("file-select").options].some(o=>o.value===file)){$("file-select").value=file;await loadSource();}
+  text("status","Derivative source created. The original edition is preserved.");
 }));
 $("compile").addEventListener("click",()=>act(async()=>{
   if(sourceDirty())throw Error("Save a derivative revision before compiling.");
@@ -227,9 +256,10 @@ $("save-research").addEventListener("click",()=>act(async()=>{
   await refreshResearch();text("status","Private unverified source note saved.");
 }));
 $("use-draft").addEventListener("click",()=>{
-  const field=$("draft-text");
-  const selection=field.value.slice(field.selectionStart,field.selectionEnd);
-  if(!selection){text("status","Select text in the Manuscript editor first.");return;}
+  const fields=[$("source-text"),$("draft-text")];
+  const field=fields.find(f=>f.selectionEnd>f.selectionStart);
+  const selection=field?field.value.slice(field.selectionStart,field.selectionEnd):"";
+  if(!selection){text("status","Select text in Manuscript or Notes first.");return;}
   if(selection.length>24000){text("error","Select at most 24,000 characters.");return;}
   $("model-context").value=selection;text("status","Selected draft text copied to explicit context.");
 });
