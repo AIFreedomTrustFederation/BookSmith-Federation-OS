@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import publication_project as project
@@ -59,3 +60,20 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             snapshot.export_snapshot(self.root,self.zip)
         self.assertFalse(self.zip.exists())
+
+    def test_failed_atomic_replacement_cleans_reservation(self):
+        with patch.object(snapshot.os,"replace",side_effect=OSError("simulated interruption")):
+            with self.assertRaisesRegex(OSError,"simulated interruption"):
+                snapshot.export_snapshot(self.root,self.zip)
+        self.assertFalse(self.zip.exists())
+        self.assertEqual(list(self.base.glob(".snapshot-*")),[])
+        self.assertEqual(snapshot.export_snapshot(self.root,self.zip)["status"],"SNAPSHOT_EXPORTED")
+
+    def test_competing_destination_is_preserved(self):
+        tmp=self.base/"staged.zip"
+        tmp.write_bytes(b"new snapshot")
+        self.zip.write_bytes(b"existing snapshot")
+        with self.assertRaises(ValueError):
+            snapshot.publish_new_snapshot(tmp,self.zip)
+        self.assertEqual(self.zip.read_bytes(),b"existing snapshot")
+        self.assertEqual(tmp.read_bytes(),b"new snapshot")
