@@ -30,6 +30,7 @@
       <button data-view="draft" aria-pressed="true">Manuscript</button>
       <button data-view="latex" aria-pressed="false">LaTeX &amp; sources</button>
       <button data-view="proofs" aria-pressed="false">Proofs &amp; jobs</button>
+      <button data-view="research" aria-pressed="false">Research &amp; intelligence</button>
     </nav>
     <section id="draft" class="panel">
       <h3>Markdown working draft</h3><p class="muted">Distinct from the canonical LaTeX source. Saving here does not change a verified edition.</p>
@@ -44,6 +45,19 @@
       <label for="source-text">LaTeX or bibliography</label><textarea id="source-text" rows="18" spellcheck="false"></textarea>
       <div class="actions"><button id="save-source">Create derivative revision</button><button class="secondary" id="compile">Compile selected snapshot</button></div>
       <p id="source-state" class="muted"></p>
+    </section>
+    <section id="research" class="panel" hidden>
+      <h3>Private research notes</h3><p class="muted">Locators and notes are stored locally. A recorded source is not an authenticated citation.</p>
+      <label for="research-title">Source title</label><input id="research-title" maxlength="500">
+      <label for="research-locator">Citation, DOI, URL or page locator</label><input id="research-locator" maxlength="2000">
+      <label for="research-notes">Research notes</label><textarea id="research-notes" rows="5" maxlength="24000"></textarea>
+      <button id="save-research">Save unverified source note</button><div id="research-list"></div>
+      <h3>Local intelligence proposals</h3><p id="model-state" class="muted"></p>
+      <label for="model-prompt">Editorial instruction</label><textarea id="model-prompt" rows="3" maxlength="4000"></textarea>
+      <label for="model-context">Explicit context to send to the local model</label><textarea id="model-context" rows="6" maxlength="24000"></textarea>
+      <div class="actions"><button id="use-draft" class="secondary">Use selected manuscript text</button><button id="propose">Generate local proposal</button></div>
+      <p class="muted">Only the instruction and context shown above are sent to the configured loopback model. Generated text stays a separate proposal; it is never applied automatically.</p>
+      <div id="proposal-list"></div>
     </section>
     <section id="proofs" class="panel" hidden>
       <h3>Verified proofs</h3><p class="muted">Technical evidence is distinct from editorial approval and publication authorization.</p><div id="proof-list"></div>
