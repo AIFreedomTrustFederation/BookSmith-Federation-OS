@@ -31,3 +31,9 @@ Snapshots include the project manifest and regular files within the declared pro
 - Next: exercise interrupted builds, restore after failure, and exact-revision full CI; conduct independent Phase 0 and Phase 1 review.
 
 The CLI implementation is a first vertical slice, not final Phase 1 acceptance.
+
+## Revision recovery and isolated draft compilation
+
+`publication:project -- history PROJECT` inventories content-addressed Markdown snapshots. Use `save PROJECT --input FILE --expected-sha256 DIGEST` to reject a stale edit, and `restore-revision PROJECT --revision OLD_DIGEST --expected-sha256 CURRENT_DIGEST` to restore explicitly. Revisions preserve content rather than chronological approvals. Use one trusted writer at a time; the optimistic check is not a cross-process lock. Snapshots include revision files.
+
+`npm run publication:compile -- PROJECT --provider TRUSTED_BOOKSMITH_CHECKOUT --revision FULL_COMMIT_SHA --source-digest SOURCE_SHA256 --epoch UNIX_SECONDS` copies the exact stored LaTeX source into a fresh proof workspace and extracts three fixed Booksmith scripts from the pinned commit. It invokes the reproducible XeLaTeX builder and checks both output hashes, source identity, log and quality evidence. The canonical draft can be untagged; this is not the PDF/UA-2 edition. Sparse-page findings remain editorial review items. No publication or external sync command is invoked. The explicit provider and LaTeX source must be trusted: disabling shell escape and rejecting project latexmk configuration are not a filesystem sandbox. Proof workspaces and failure logs are retained locally; monitor storage. Next: link editable source revisions to new canonical exports, integrate accessible compilation and UI, and test interrupted recovery on Android.
