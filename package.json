@@ -14,7 +14,9 @@
     "publication:evidence": "python3 -B scripts/publication_evidence.py",
     "publication:test": "python3 -B -m unittest discover -s tests -p 'test_publication*.py' -v",
     "publication:source": "python3 -B scripts/publication_source.py",
-    "publication:compile": "python3 -B scripts/publication_compile.py"
+    "publication:compile": "python3 -B scripts/publication_compile.py",
+    "publication:latex-edit": "python3 -B scripts/publication_latex_edit.py",
+    "publication:accessible": "python3 -B scripts/publication_accessible.py"
   },
   "workspaces": [
     "apps/*",
