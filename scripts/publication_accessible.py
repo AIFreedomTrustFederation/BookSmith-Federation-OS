@@ -7,7 +7,7 @@ import re
 import subprocess
 import tempfile
 from publication_project import inspect, atomic_write
-from publication_compile import verify_proof, run_stage, SLUG
+from publication_compile import verify_proof, run_stage, SLUG, BuildCancelled
 from publication_source import source_records, source_digest, sha
 from publication_evidence import import_evidence
 
@@ -104,6 +104,8 @@ def build_accessible(project, proof, provider, revision, slug, timeout=7200):
                       formulaOccurrences=receipt["formulaOccurrences"],validatorCounts=receipt["validatorCounts"],
                       acceptance=str(acceptance),reviewQueue=str(review),
                       reviewQueueSha256=sha(review.read_bytes()),technicalReceipt=receipt)
+    except BuildCancelled as exc:
+        report.update(status="CANCELLED",error=str(exc))
     except Exception as exc:
         report["error"]=str(exc)
     finally:
