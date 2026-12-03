@@ -52,6 +52,9 @@ function controls(){
   $("source-text").readOnly=busy;
   $("title").disabled=busy;
   $("snapshot").disabled=busy||!!detail?.active;
+  $("save-research").disabled=busy||!detail;
+  $("propose").disabled=busy||!detail?.modelEnabled||!!detail?.active;
+  $("use-draft").disabled=busy||!detail;
   $("draft-state").textContent=draftDirty()?"Unsaved changes":"Saved local draft";
 }
 function view(name){
@@ -61,11 +64,12 @@ function view(name){
 }
 async function openProject(id,preferred){
   const next=await json("/api/project?"+query({project:id}));
+  if(selected!==id){for(const field of ["research-title","research-locator","research-notes","model-prompt","model-context"])$(field).value="";}
   selected=id;detail=next;draftBase=next.sha256;
   $("welcome").hidden=true;$("publication").hidden=false;
   text("book-title",next.project.title);text("book-id",next.project.id);
   $("draft-text").value=next.text;
-  renderHistory();renderProofs();renderLibrary();
+  renderHistory();renderProofs();renderResearch();renderLibrary();
   const sel=$("source-select");sel.replaceChildren();
   for(const s of next.sources.filter(x=>!x.error))option(sel,s.digest,s.digest);
   if(preferred&&next.sources.some(s=>s.digest===preferred&&!s.error))sel.value=preferred;
@@ -148,10 +152,24 @@ function renderProofs(){
   }
   if(detail.storage){const mb=n=>(n/1048576).toFixed(1)+" MiB";text("storage",mb(detail.storage.projectBytes)+" project files · "+mb(detail.storage.freeBytes)+" free");const rows=$("storage-folders");rows.replaceChildren();for(const [name,bytes] of Object.entries(detail.storage.folders).sort((a,b)=>b[1]-a[1]))if(bytes)record(rows,name,mb(bytes));}
 }
+function renderResearch(){
+  const root=$("research-list");root.replaceChildren();
+  for(const s of detail?.research?.sources||[])record(root,s.title,"UNVERIFIED · "+s.locator+"\n"+s.notes);
+  if(!root.childElementCount)record(root,"No source notes","Add a citation or locator and your own research notes.");
+  const list=$("proposal-list");list.replaceChildren();
+  for(const p of detail?.research?.proposals||[])record(list,"Pending editorial proposal · "+p.model,p.instruction+"\n\n"+p.proposal);
+  if(!list.childElementCount)record(list,"No proposals","Generated proposals will remain separate from the draft.");
+  text("model-state",detail?.modelEnabled?"Local model configured at 127.0.0.1:8080; live inference requires a working server.":"Local model not configured.");
+}
+async function refreshResearch(){
+  const next=await json("/api/project?"+query({project:selected}));
+  detail.research=next.research;detail.modelEnabled=next.modelEnabled;detail.active=next.active;
+  renderResearch();controls();
+}
 async function refreshProofs(){
   if(!selected)return;
   const next=await json("/api/project?"+query({project:selected}));
-  detail.proofs=next.proofs;detail.jobs=next.jobs;detail.active=next.active;detail.compileEnabled=next.compileEnabled;detail.accessibleEnabled=next.accessibleEnabled;detail.storage=next.storage;
+  detail.proofs=next.proofs;detail.jobs=next.jobs;detail.active=next.active;detail.compileEnabled=next.compileEnabled;detail.accessibleEnabled=next.accessibleEnabled;detail.storage=next.storage;detail.modelEnabled=next.modelEnabled;
   renderProofs();controls();
 }
 async function act(fn){
@@ -202,6 +220,23 @@ $("snapshot").addEventListener("click",()=>act(async()=>{
   const r=await json("/api/snapshot",{project:selected});
   text("snapshot-result",r.path+" · "+r.files+" files · SHA-256 "+r.sha256);
   text("status","Local snapshot exported. Keep an independent copy for backup.");
+}));
+$("save-research").addEventListener("click",()=>act(async()=>{
+  await json("/api/research-note",{project:selected,title:$("research-title").value,locator:$("research-locator").value,notes:$("research-notes").value});
+  for(const field of ["research-title","research-locator","research-notes"])$(field).value="";
+  await refreshResearch();text("status","Private unverified source note saved.");
+}));
+$("use-draft").addEventListener("click",()=>{
+  const field=$("draft-text");
+  const selection=field.value.slice(field.selectionStart,field.selectionEnd);
+  if(!selection){text("status","Select text in the Manuscript editor first.");return;}
+  if(selection.length>24000){text("error","Select at most 24,000 characters.");return;}
+  $("model-context").value=selection;text("status","Selected draft text copied to explicit context.");
+});
+$("propose").addEventListener("click",()=>act(async()=>{
+  if(!window.confirm("Send the displayed instruction and context to the configured local model?"))return;
+  await json("/api/propose",{project:selected,prompt:$("model-prompt").value,context:$("model-context").value});
+  await refreshResearch();text("status","Local proposal saved for human review.");
 }));
 $("refresh").addEventListener("click",()=>act(refreshProofs));
 setInterval(()=>{if(detail?.active&&!busy)act(refreshProofs);},4000);
