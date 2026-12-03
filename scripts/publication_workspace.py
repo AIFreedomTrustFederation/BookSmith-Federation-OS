@@ -17,11 +17,14 @@ from publication_source import source_records, source_digest, sha
 from publication_compile import compile_proof, verify_proof, SLUG
 from publication_latex_edit import edit_source
 from publication_snapshot import export_snapshot
+from publication_accessible import build_accessible
+from publication_evidence import import_evidence
 import tempfile
 
 HEX = re.compile(r"[0-9a-f]{64}")
 JOB = re.compile(r"[0-9a-f]{32}")
 BUILD = re.compile(r"draft-build-[A-Za-z0-9_]+")
+ACCESSIBLE = re.compile(r"accessible-build-[A-Za-z0-9_]+")
 ASSETS = Path(__file__).resolve().with_name("publication_ui")
 MAX_BODY = 2 * 1024 * 1024
 
@@ -42,7 +45,7 @@ def regular_inside(root, p):
     return p
 
 class Workspace:
-    def __init__(self, library, extra=(), provider=None, revision=None, epoch="946684800"):
+    def __init__(self, library, extra=(), provider=None, revision=None, epoch="946684800", accessible_slug=None):
         self.library = Path(library)
         if self.library.is_symlink() or not self.library.is_dir():
             raise ValueError("Existing private library directory required")
@@ -53,6 +56,9 @@ class Workspace:
         self.provider = Path(provider) if provider else None
         self.revision = revision
         self.epoch = str(epoch)
+        self.accessible_slug = accessible_slug
+        if accessible_slug is not None and not re.fullmatch(r"[a-z0-9][a-z0-9-]*",accessible_slug):
+            raise ValueError("Invalid accessibility compatibility slug")
         if self.provider is not None:
             if self.provider.is_symlink() or not self.provider.is_dir() or not re.fullmatch(r"[0-9a-f]{40}", revision or ""):
                 raise ValueError("Trusted provider and full revision required")
@@ -154,11 +160,32 @@ class Workspace:
                 "sourceDigest":report.get("sourceDigest"),"label":"Reproducible canonical draft",
                 "pages":verified["pages"],"editorialReview":verified.get("editorialReview"),
                 "publicationAuthorized":False}
+        if kind=="accessible" and ACCESSIBLE.fullmatch(key):
+            root=p/"proofs"/key
+            report=read_json(regular_inside(p,root/"accessible-report.json"))
+            if report.get("projectId")!=project.inspect(p)["id"] or report.get("status")!="ACCESSIBLE_PROOF_MACHINE_VERIFIED":
+                raise ValueError("Unverified accessible proof")
+            evidence=root/"evidence"/"embedding"
+            receipt=import_evidence(p,evidence,verify_only=True,expected_source=report["sourceDigest"])
+            if receipt["pdfSha256"]!=report.get("pdfSha256"):
+                raise ValueError("Accessible proof digest mismatch")
+            first=read_json(regular_inside(root,evidence/"first.json"))
+            pdf=regular_inside(root,Path(first["work"])/"main.pdf")
+            review=regular_inside(root,root/"evidence"/"human-review"/"review-queue.json")
+            if sha(review.read_bytes())!=report.get("reviewQueueSha256"):
+                raise ValueError("Review queue digest mismatch")
+            queue=read_json(review)
+            if queue.get("technical",{}).get("pdfSha256")!=receipt["pdfSha256"]:
+                raise ValueError("Review association mismatch")
+            return pdf,{"kind":kind,"key":key,"sha256":receipt["pdfSha256"],"sourceDigest":report["sourceDigest"],
+                        "label":"Accessible proof · machine verified","validatorCounts":receipt["validatorCounts"],
+                        "formulaOccurrences":receipt["formulaOccurrences"],"reviewRequired":True,
+                        "publicationAuthorized":False}
         raise ValueError("Unknown proof")
 
     def proofs(self,p):
         result=[]
-        for kind,folder,pattern in (("imported","verification",HEX),("canonical","proofs",BUILD)):
+        for kind,folder,pattern in (("imported","verification",HEX),("canonical","proofs",BUILD),("accessible","proofs",ACCESSIBLE)):
             for item in sorted((p/folder).iterdir()):
                 if pattern.fullmatch(item.name):
                     try:
@@ -187,7 +214,7 @@ class Workspace:
     def write_job(self,p,j):
         project.atomic_write(self.job_dir(p)/(j["id"]+".json"),json.dumps(j,indent=2)+"\n")
 
-    def start_compile(self,p,digest):
+    def start_compile(self,p,digest,proof_key=None):
         if self.provider is None:
             raise ValueError("Configure a trusted Booksmith provider at launch")
         if self.active is not None:
@@ -195,10 +222,18 @@ class Workspace:
         if any(j["status"]=="INTERRUPTED_INSPECTION_REQUIRED" for j in self.jobs(p)):
             raise ValueError("Inspect interrupted jobs before launching another compilation")
         self.source(p,digest)
-        if shutil.disk_usage(p).free < 512*1024*1024:
-            raise ValueError("Less than 512 MiB free; free storage before building")
+        if proof_key is not None:
+            if not self.accessible_slug or not isinstance(proof_key,str) or not BUILD.fullmatch(proof_key):
+                raise ValueError("Configure accessibility slug and select a verified canonical proof")
+            _,canonical=self.proof(p,"canonical",proof_key)
+            if canonical["sourceDigest"]!=digest:
+                raise ValueError("Canonical proof source mismatch")
+        minimum=(1024 if proof_key else 512)*1024*1024
+        if shutil.disk_usage(p).free < minimum:
+            raise ValueError("Insufficient free storage for this build")
         j={"id":uuid.uuid4().hex,"projectId":project.inspect(p)["id"],"status":"QUEUED",
            "sourceDigest":digest,"providerRevision":self.revision,"created":time.time(),
+           "mode":"accessible" if proof_key else "canonical","canonicalProof":proof_key,
            "publicationAuthorized":False}
         self.write_job(p,j)
         self.active=j["id"]
@@ -207,9 +242,10 @@ class Workspace:
                 with self.lock:
                     j["status"]="RUNNING"
                     self.write_job(p,j)
-                result=compile_proof(p,self.provider,self.revision,digest,self.epoch)
+                result=(build_accessible(p,p/"proofs"/proof_key,self.provider,self.revision,self.accessible_slug)
+                        if proof_key else compile_proof(p,self.provider,self.revision,digest,self.epoch))
                 with self.lock:
-                    j["status"]="VERIFIED" if result.get("status")=="DRAFT_PROOF_VERIFIED" else "FAILED"
+                    j["status"]="VERIFIED" if result.get("status")==("ACCESSIBLE_PROOF_MACHINE_VERIFIED" if proof_key else "DRAFT_PROOF_VERIFIED") else "FAILED"
                     j["result"]={k:result.get(k) for k in ("status","pdfSha256","pages","error","workspace")}
                     self.write_job(p,j)
             except Exception:
@@ -222,6 +258,33 @@ class Workspace:
                     self.active=None
         threading.Thread(target=worker,daemon=False).start()
         return j.copy()
+
+    def acknowledge_interrupted(self,p,key,confirmed):
+        if self.active is not None or confirmed is not True or not isinstance(key,str) or not JOB.fullmatch(key):
+            raise ValueError("Inspect prior processes and explicitly confirm they have stopped")
+        job=next((j for j in self.jobs(p) if j["id"]==key),None)
+        if not job or job["status"]!="INTERRUPTED_INSPECTION_REQUIRED":
+            raise ValueError("Only interrupted jobs may be acknowledged")
+        job["status"]="INTERRUPTED_ACKNOWLEDGED"
+        job["acknowledgedAt"]=time.time()
+        job["message"]="Operator confirmed prior build processes stopped; evidence retained. No proof acceptance."
+        self.write_job(p,job)
+        return job
+
+    def storage(self,p):
+        totals={}
+        for name in project.FOLDERS:
+            total=0
+            for folder,dirs,files in os.walk(p/name,followlinks=False):
+                dirs[:]=[d for d in dirs if not (Path(folder)/d).is_symlink()]
+                for file in files:
+                    path=Path(folder)/file
+                    if not path.is_symlink() and path.is_file():
+                        total+=path.stat().st_size
+            totals[name]=total
+        usage=shutil.disk_usage(p)
+        return {"projectBytes":sum(totals.values()),"folders":totals,"freeBytes":usage.free,
+                "totalBytes":usage.total,"automaticDeletion":False}
 
     def snapshot(self,p):
         if self.active is not None:
@@ -238,7 +301,9 @@ class Workspace:
         text=project.read(p)
         return {"project":project.inspect(p),"text":text,"sha256":project.manuscript_digest(text),
                 "history":project.history(p),"sources":self.sources(p),"proofs":self.proofs(p),
-                "jobs":self.jobs(p),"compileEnabled":self.provider is not None,"active":self.active}
+                "jobs":self.jobs(p),"compileEnabled":self.provider is not None,"active":self.active,
+                "accessibleEnabled":self.provider is not None and self.accessible_slug is not None,
+                "storage":self.storage(p)}
 
 class LocalServer(ThreadingHTTPServer):
     daemon_threads=True
@@ -353,6 +418,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json(201,result)
                 if self.path=="/api/snapshot":
                     return self.json(201,w.snapshot(p))
+                if self.path=="/api/acknowledge-job":
+                    return self.json(200,w.acknowledge_interrupted(p,data["job"],data.get("confirmed")))
+                if self.path=="/api/compile-accessible":
+                    return self.json(202,w.start_compile(p,data["digest"],data["proof"]))
                 if self.path=="/api/compile":
                     return self.json(202,w.start_compile(p,data["digest"]))
                 self.json(404,{"error":"Unknown local route"})
@@ -367,9 +436,10 @@ def main():
     p.add_argument("--revision")
     p.add_argument("--epoch",default="946684800")
     p.add_argument("--port",type=int,default=8796)
+    p.add_argument("--accessible-slug")
     a=p.parse_args()
     os.umask(0o077)
-    w=Workspace(a.library,a.project,a.provider,a.revision,a.epoch)
+    w=Workspace(a.library,a.project,a.provider,a.revision,a.epoch,a.accessible_slug)
     with LocalServer(w,a.port) as server:
         print("BookSmith local workspace: "+server.origin,flush=True)
         try:
