@@ -16,7 +16,8 @@
     "publication:source": "python3 -B scripts/publication_source.py",
     "publication:compile": "python3 -B scripts/publication_compile.py",
     "publication:latex-edit": "python3 -B scripts/publication_latex_edit.py",
-    "publication:accessible": "python3 -B scripts/publication_accessible.py"
+    "publication:accessible": "python3 -B scripts/publication_accessible.py",
+    "publication:workspace": "python3 -B scripts/publication_workspace.py"
   },
   "workspaces": [
     "apps/*",
