@@ -113,6 +113,12 @@ function renderProofs(){
     const desc=proof.error?"Inspect local proof records.":proof.sha256+(proof.pages?" · "+proof.pages+" pages":"")+(counts?" · Imported machine checks: "+counts.passedChecks+" passed, "+counts.failedChecks+" failed":"");
     const el=record(root,proof.label,desc);
     if(!proof.error){
+      if(proof.kind==="canonical"&&detail.accessibleEnabled)button(el,"Build accessible edition",async()=>{
+        if(!window.confirm("Run the full local PDF/UA-2 and mathematical validation pipeline?"))return;
+        await json("/api/compile-accessible",{project:selected,digest:proof.sourceDigest,proof:proof.key});
+        await refreshProofs();text("status","Accessible compilation queued.");
+      },!!detail.active);
+      if(proof.reviewRequired)record(el,"Human review required","Machine validation does not establish semantic or human accessibility acceptance.");
       if(proof.editorialReview?.sparsePages?.length)record(el,"Editorial review required",proof.editorialReview.sparsePages.map(p=>"Page "+p.page+" ("+p.bodyWords+" body words)").join(", "));
       button(el,"Open PDF",async()=>{
         // Reserve a user-initiated tab before awaiting the protected local PDF.
@@ -130,13 +136,18 @@ function renderProofs(){
   const jobs=$("jobs");jobs.replaceChildren();
   if(!detail.jobs.length)record(jobs,"No compilation jobs","Jobs are recorded locally and survive application restarts.");
   for(const j of detail.jobs){
-    record(jobs,j.status.replaceAll("_"," "),j.sourceDigest+" · "+new Date(j.created*1000).toLocaleString()+(j.result?.error?" · "+j.result.error:"")+(j.message?" · "+j.message:""));
+    const el=record(jobs,(j.mode?j.mode+" · ":"")+j.status.replaceAll("_"," "),j.sourceDigest+" · "+new Date(j.created*1000).toLocaleString()+(j.result?.error?" · "+j.result.error:"")+(j.message?" · "+j.message:""));
+    if(j.status==="INTERRUPTED_INSPECTION_REQUIRED")button(el,"Acknowledge stopped job",async()=>{
+      if(!window.confirm("Confirm you inspected the prior build and all its processes have stopped. This does not approve a proof."))return;
+      await json("/api/acknowledge-job",{project:selected,job:j.id,confirmed:true});await refreshProofs();
+    },!!detail.active);
   }
+  if(detail.storage){const mb=n=>(n/1048576).toFixed(1)+" MiB";text("storage",mb(detail.storage.projectBytes)+" project files · "+mb(detail.storage.freeBytes)+" free");const rows=$("storage-folders");rows.replaceChildren();for(const [name,bytes] of Object.entries(detail.storage.folders).sort((a,b)=>b[1]-a[1]))if(bytes)record(rows,name,mb(bytes));}
 }
 async function refreshProofs(){
   if(!selected)return;
   const next=await json("/api/project?"+query({project:selected}));
-  detail.proofs=next.proofs;detail.jobs=next.jobs;detail.active=next.active;detail.compileEnabled=next.compileEnabled;
+  detail.proofs=next.proofs;detail.jobs=next.jobs;detail.active=next.active;detail.compileEnabled=next.compileEnabled;detail.accessibleEnabled=next.accessibleEnabled;detail.storage=next.storage;
   renderProofs();controls();
 }
 async function act(fn){
