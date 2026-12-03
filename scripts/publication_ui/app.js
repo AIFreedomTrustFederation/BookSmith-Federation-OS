@@ -137,6 +137,10 @@ function renderProofs(){
   if(!detail.jobs.length)record(jobs,"No compilation jobs","Jobs are recorded locally and survive application restarts.");
   for(const j of detail.jobs){
     const el=record(jobs,(j.mode?j.mode+" · ":"")+j.status.replaceAll("_"," "),j.sourceDigest+" · "+new Date(j.created*1000).toLocaleString()+(j.result?.error?" · "+j.result.error:"")+(j.message?" · "+j.message:""));
+    if(j.id===detail.active&&["QUEUED","RUNNING"].includes(j.status))button(el,"Cancel supervised build",async()=>{
+      if(!window.confirm("Request cancellation? Partial build evidence will be retained."))return;
+      await json("/api/cancel-job",{project:selected,job:j.id});await refreshProofs();
+    });
     if(j.status==="INTERRUPTED_INSPECTION_REQUIRED")button(el,"Acknowledge stopped job",async()=>{
       if(!window.confirm("Confirm you inspected the prior build and all its processes have stopped. This does not approve a proof."))return;
       await json("/api/acknowledge-job",{project:selected,job:j.id,confirmed:true});await refreshProofs();
