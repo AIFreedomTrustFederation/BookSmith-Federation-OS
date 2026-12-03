@@ -50,7 +50,10 @@ def verify_proof(pdf,expected_source):
         if not p.is_file() or p.is_symlink():
             raise ValueError("missing proof artifact: "+name)
         return p.read_bytes()
-    actual=sha(artifact("main.pdf"))
+    payload=artifact("main.pdf")
+    if not payload.startswith(b"%PDF-") or b"%%EOF" not in payload[-2048:]:
+        raise ValueError("invalid PDF envelope")
+    actual=sha(payload)
     if (result.get("schema")!="aift.reproducible-build.v1" or result.get("status")!="PASS" or
         result.get("sourceDigest")!=expected_source or
         any(result.get(k)!=actual for k in ("pdfSha256","firstSha256","secondSha256")) or
@@ -76,6 +79,7 @@ def verify_proof(pdf,expected_source):
 def compile_proof(project, provider, revision, digest, epoch, timeout=1900):
     project,provider=Path(project),Path(provider)
     manifest=inspect(project)
+    project=project.resolve(strict=True)
     if not re.fullmatch(r"[0-9a-f]{40}",revision) or not re.fullmatch(r"[0-9a-f]{64}",digest):
         raise ValueError("full provider commit and source digest required")
     if not re.fullmatch(r"[0-9]{1,12}",str(epoch)) or not 1<=timeout<=7200:
