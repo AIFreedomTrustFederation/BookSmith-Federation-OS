@@ -12,7 +12,8 @@
     "publication:project": "python3 -B scripts/publication_project.py",
     "publication:snapshot": "python3 -B scripts/publication_snapshot.py",
     "publication:evidence": "python3 -B scripts/publication_evidence.py",
-    "publication:test": "python3 -B -m unittest discover -s tests -p 'test_publication*.py' -v"
+    "publication:test": "python3 -B -m unittest discover -s tests -p 'test_publication*.py' -v",
+    "publication:source": "python3 -B scripts/publication_source.py"
   },
   "workspaces": [
     "apps/*",
