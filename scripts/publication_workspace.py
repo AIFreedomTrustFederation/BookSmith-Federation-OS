@@ -14,7 +14,7 @@ import uuid
 
 import publication_project as project
 from publication_source import source_records, source_digest, sha
-from publication_compile import compile_proof, verify_proof, SLUG
+from publication_compile import compile_proof, verify_proof, SLUG, CANCEL_EVENT
 from publication_latex_edit import edit_source
 from publication_snapshot import export_snapshot
 from publication_accessible import build_accessible
@@ -53,6 +53,7 @@ class Workspace:
         self.paths = {}
         self.lock = threading.RLock()
         self.active = None
+        self.cancel_event = None
         self.provider = Path(provider) if provider else None
         self.revision = revision
         self.epoch = str(epoch)
@@ -73,7 +74,7 @@ class Workspace:
         # Never silently resume a previously running compiler.
         for p in self.paths.values():
             for job in self.jobs(p):
-                if job["status"] in ("QUEUED","RUNNING"):
+                if job["status"] in ("QUEUED","RUNNING","CANCELLATION_REQUESTED"):
                     job["status"]="INTERRUPTED_INSPECTION_REQUIRED"
                     self.write_job(p,job)
 
@@ -237,15 +238,20 @@ class Workspace:
            "publicationAuthorized":False}
         self.write_job(p,j)
         self.active=j["id"]
+        event=threading.Event()
+        self.cancel_event=event
         def worker():
+            context=CANCEL_EVENT.set(event)
             try:
                 with self.lock:
-                    j["status"]="RUNNING"
+                    j["status"]="CANCELLATION_REQUESTED" if event.is_set() else "RUNNING"
                     self.write_job(p,j)
                 result=(build_accessible(p,p/"proofs"/proof_key,self.provider,self.revision,self.accessible_slug)
                         if proof_key else compile_proof(p,self.provider,self.revision,digest,self.epoch))
                 with self.lock:
                     j["status"]="VERIFIED" if result.get("status")==("ACCESSIBLE_PROOF_MACHINE_VERIFIED" if proof_key else "DRAFT_PROOF_VERIFIED") else "FAILED"
+                    if result.get("status")=="CANCELLED":
+                        j["status"]="CANCELLED"
                     j["result"]={k:result.get(k) for k in ("status","pdfSha256","pages","error","workspace")}
                     self.write_job(p,j)
             except Exception:
@@ -256,8 +262,19 @@ class Workspace:
             finally:
                 with self.lock:
                     self.active=None
+                    self.cancel_event=None
+                CANCEL_EVENT.reset(context)
         threading.Thread(target=worker,daemon=False).start()
         return j.copy()
+
+    def cancel(self,p,key):
+        job=next((j for j in self.jobs(p) if j["id"]==key),None)
+        if not job or self.active!=key or self.cancel_event is None or job["status"] not in ("QUEUED","RUNNING","CANCELLATION_REQUESTED"):
+            raise ValueError("No matching active supervised job")
+        self.cancel_event.set()
+        job["status"]="CANCELLATION_REQUESTED"
+        self.write_job(p,job)
+        return job
 
     def acknowledge_interrupted(self,p,key,confirmed):
         if self.active is not None or confirmed is not True or not isinstance(key,str) or not JOB.fullmatch(key):
@@ -418,6 +435,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json(201,result)
                 if self.path=="/api/snapshot":
                     return self.json(201,w.snapshot(p))
+                if self.path=="/api/cancel-job":
+                    return self.json(202,w.cancel(p,data["job"]))
                 if self.path=="/api/acknowledge-job":
                     return self.json(200,w.acknowledge_interrupted(p,data["job"],data.get("confirmed")))
                 if self.path=="/api/compile-accessible":
