@@ -46,6 +46,36 @@ def project_files(root):
         raise ValueError("snapshot exceeds local limits")
     return sorted(result)
 
+def publish_new_snapshot(tmp, target):
+    """Reserve a new name exclusively, then atomically replace our reservation.
+
+    Works without hard-link support on Android. A hard interruption before
+    replacement may leave an empty reservation, never a partial valid archive.
+    The destination directory must remain under trusted local control.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    try:
+        fd = os.open(target, flags, 0o600)
+    except FileExistsError as exc:
+        raise ValueError("snapshot destination already exists") from exc
+    try:
+        reserved = os.fstat(fd)
+        current = os.lstat(target)
+        if (current.st_dev, current.st_ino) != (reserved.st_dev, reserved.st_ino) or not stat.S_ISREG(current.st_mode):
+            raise ValueError("snapshot reservation changed")
+        os.replace(tmp, target)
+    except BaseException:
+        # Remove only our own reservation, not a competing writer's file.
+        try:
+            current = os.lstat(target)
+            if (current.st_dev, current.st_ino) == (reserved.st_dev, reserved.st_ino):
+                os.unlink(target)
+        except FileNotFoundError:
+            pass
+        raise
+    finally:
+        os.close(fd)
+
 def export_snapshot(root, target):
     root, target = Path(root), Path(target)
     if target.exists() or target.is_symlink() or root.resolve() in target.resolve().parents:
@@ -72,11 +102,12 @@ def export_snapshot(root, target):
             raise ValueError("project changed during export; retry from stable source")
         with open(tmp, "rb") as f:
             os.fsync(f.fileno())
-        os.link(tmp, target)  # Atomic no-clobber on the same filesystem.
+        publish_new_snapshot(tmp, target)
         return {"status": "SNAPSHOT_EXPORTED", "projectId": project["id"],
                 "sha256": digest(target.read_bytes()), "files": len(records)}
     finally:
-        os.unlink(tmp)
+        if os.path.lexists(tmp):
+            os.unlink(tmp)
 
 def restore_snapshot(archive, target):
     archive, target = Path(archive), Path(target)
