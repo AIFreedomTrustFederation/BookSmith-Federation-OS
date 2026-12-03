@@ -13,7 +13,7 @@ class CompileTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root=Path(self.tmp.name)
-        self.payload=b"synthetic PDF fixture"
+        self.payload=b"%PDF-2.0\nsynthetic fixture\n%%EOF"
         self.hash=compiler.sha(self.payload)
         for name in ("main.pdf","repro-first.pdf","repro-second.pdf"):
             (self.root/name).write_bytes(self.payload)
