@@ -1,6 +1,5 @@
 """Loopback-only, single-operator Phase 1 publication workspace."""
 import argparse
-import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -17,6 +16,7 @@ import publication_project as project
 from publication_source import source_records, source_digest, sha
 from publication_compile import compile_proof, verify_proof, SLUG
 from publication_latex_edit import edit_source
+from publication_snapshot import export_snapshot
 import tempfile
 
 HEX = re.compile(r"[0-9a-f]{64}")
@@ -223,6 +223,17 @@ class Workspace:
         threading.Thread(target=worker,daemon=False).start()
         return j.copy()
 
+    def snapshot(self,p):
+        if self.active is not None:
+            raise ValueError("Wait for active compilation before taking a snapshot")
+        root=self.library/".snapshots"
+        if root.is_symlink():
+            raise ValueError("Linked snapshot directory refused")
+        root.mkdir(mode=0o700,exist_ok=True)
+        filename=project.inspect(p)["id"]+"-"+uuid.uuid4().hex+".zip"
+        result=export_snapshot(p,root/filename)
+        return {**result,"path":str(root/filename)}
+
     def detail(self,p):
         text=project.read(p)
         return {"project":project.inspect(p),"text":text,"sha256":project.manuscript_digest(text),
@@ -340,6 +351,8 @@ class Handler(BaseHTTPRequestHandler):
                         replacement.write_text(data["text"],encoding="utf-8")
                         result=edit_source(p,data["digest"],data["file"],replacement,data["expected"])
                     return self.json(201,result)
+                if self.path=="/api/snapshot":
+                    return self.json(201,w.snapshot(p))
                 if self.path=="/api/compile":
                     return self.json(202,w.start_compile(p,data["digest"]))
                 self.json(404,{"error":"Unknown local route"})
