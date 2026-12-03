@@ -8,7 +8,11 @@
     "dev": "corepack pnpm --filter @booksmith-federation-os/web-os dev",
     "build": "corepack pnpm -r build",
     "typecheck": "corepack pnpm -r typecheck",
-    "lint": "corepack pnpm -r lint"
+    "lint": "corepack pnpm -r lint",
+    "publication:project": "python3 -B scripts/publication_project.py",
+    "publication:snapshot": "python3 -B scripts/publication_snapshot.py",
+    "publication:evidence": "python3 -B scripts/publication_evidence.py",
+    "publication:test": "python3 -B -m unittest discover -s tests -p 'test_publication*.py' -v"
   },
   "workspaces": [
     "apps/*",
