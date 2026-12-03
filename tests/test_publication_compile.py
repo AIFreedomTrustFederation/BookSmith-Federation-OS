@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import os
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
@@ -56,3 +57,18 @@ class CompileTests(unittest.TestCase):
         with self.assertRaises(subprocess.TimeoutExpired):
             compiler.run_stage([sys.executable,"-c","import time; time.sleep(10)"],self.root,self.root/"timeout.log",0.2,os.environ.copy())
         self.assertTrue((self.root/"timeout.log").is_file())
+
+    def test_cancellation_stops_supervised_subprocess(self):
+        event=threading.Event()
+        token=compiler.CANCEL_EVENT.set(event)
+        timer=threading.Timer(.25,event.set)
+        timer.start()
+        try:
+            with self.assertRaises(compiler.BuildCancelled):
+                compiler.run_stage([sys.executable,"-c","import time; time.sleep(30)"],self.root,
+                                   self.root/"cancel.log",5,os.environ.copy())
+        finally:
+            timer.cancel()
+            timer.join()
+            compiler.CANCEL_EVENT.reset(token)
+        self.assertTrue((self.root/"cancel.log").is_file())
