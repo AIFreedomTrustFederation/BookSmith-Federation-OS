@@ -51,6 +51,7 @@ function controls(){
   $("draft-text").readOnly=busy;
   $("source-text").readOnly=busy;
   $("title").disabled=busy;
+  $("snapshot").disabled=busy||!!detail?.active;
   $("draft-state").textContent=draftDirty()?"Unsaved changes":"Saved local draft";
 }
 function view(name){
@@ -180,6 +181,12 @@ $("compile").addEventListener("click",()=>act(async()=>{
   if(sourceDirty())throw Error("Save a derivative revision before compiling.");
   if(!window.confirm("Compile the selected saved LaTeX snapshot? This runs two local builds and uses device storage."))return;
   await json("/api/compile",{project:selected,digest:loadedSource});view("proofs");await refreshProofs();text("status","Local compilation queued.");
+}));
+$("snapshot").addEventListener("click",()=>act(async()=>{
+  if(draftDirty()||sourceDirty())throw Error("Save pending edits before exporting.");
+  const r=await json("/api/snapshot",{project:selected});
+  text("snapshot-result",r.path+" · "+r.files+" files · SHA-256 "+r.sha256);
+  text("status","Local snapshot exported. Keep an independent copy for backup.");
 }));
 $("refresh").addEventListener("click",()=>act(refreshProofs));
 setInterval(()=>{if(detail?.active&&!busy)act(refreshProofs);},4000);
