@@ -167,7 +167,7 @@ class WorkspaceTests(unittest.TestCase):
         proof="draft-build-test"
         with patch.object(self.w,"proof",return_value=(self.base/"main.pdf",{"sourceDigest":"a"*64})):
             self.assertEqual(self.request("/api/compile-accessible",{"project":self.key,"digest":digest,"proof":proof})[0],400)
-        with patch.object(self.w,"proof",return_value=(self.base/"main.pdf",{"sourceDigest":digest})),patch.object(ui,"build_accessible",return_value={"status":"ACCESSIBLE_PROOF_MACHINE_VERIFIED","pdfSha256":"c"*64"}) as build:
+        with patch.object(self.w,"proof",return_value=(self.base/"main.pdf",{"sourceDigest":digest})),patch.object(ui,"build_accessible",return_value={"status":"ACCESSIBLE_PROOF_MACHINE_VERIFIED","pdfSha256":"c"*64}) as build:
             status,j=self.request("/api/compile-accessible",{"project":self.key,"digest":digest,"proof":proof})
             self.assertEqual(status,202)
             for _ in range(100):
