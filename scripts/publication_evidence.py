@@ -18,7 +18,7 @@ def require(condition, message):
     if not condition:
         raise ValueError(message)
 
-def import_evidence(project, evidence):
+def import_evidence(project, evidence, *, verify_only=False, expected_source=None):
     project, evidence = Path(project), Path(evidence)
     manifest = inspect(project)
     evidence = evidence.resolve(strict=True)
@@ -64,6 +64,8 @@ def import_evidence(project, evidence):
     require(x[0]!=y[0] and x[1]==y[1] and x[3]==y[3],"independent identical builds required")
     for key in ("sourceDigest","candidateSourceDigest","reproducibilityProfile","companion"):
         require(bool(x[2].get(key)) and x[2][key]==y[2].get(key),"effective build inputs differ: "+key)
+    if expected_source is not None:
+        require(x[2]["sourceDigest"]==expected_source,"candidate source differs from selected project revision")
     ua=json.loads(records["pdfua/report.json"])
     counts=ua.get("counts",{})
     require(ua.get("status")=="MACHINE_CHECKS_PASS_REVIEW_REQUIRED" and ua.get("machineChecksPassed") is True and
@@ -77,6 +79,9 @@ def import_evidence(project, evidence):
              "sourceAssociationVerified":False,"semanticAcceptance":False,"humanAccessibilityReviewPassed":False,
              "publicationAuthorized":False,"note":"Local report consistency and artifact digests checked; validator was not rerun and imported source is not yet linked to local draft.",
              "evidenceFiles":{name:sha(data) for name,data in records.items()}}
+    if verify_only:
+        receipt["status"]="TECHNICAL_EVIDENCE_VERIFIED"
+        return receipt
     root=project/"verification"
     target=root/x[1]
     require(not target.exists() and not target.is_symlink(),"candidate evidence already exists")
