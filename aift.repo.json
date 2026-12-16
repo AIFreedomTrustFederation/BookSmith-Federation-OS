@@ -3,11 +3,12 @@
   "name": "BookSmith-Federation-OS",
   "layer": "publishing",
   "role": "book operating system and publishing federation layer",
-  "workspacePath": "/data/data/com.termux/files/home/AIFT/BookSmith-Federation-OS",
+  "workspacePath": "${AIFT_WORKSPACE}/BookSmith-Federation-OS",
   "federation": {
     "workspace": "AIFT",
-    "controlPlane": "/data/data/com.termux/files/home/AIFT/aift-os.sh",
-    "manifest": "/data/data/com.termux/files/home/AIFT/manifests/workspace.json"
+    "controlPlane": "${AIFT_WORKSPACE}/aift-os.sh",
+    "manifest": "${AIFT_WORKSPACE}/manifests/workspace.json",
+    "workspaceDefault": "$HOME/AIFT"
   },
   "commands": {
     "status": "git status --short",
@@ -19,5 +20,81 @@
     "inspectable": true,
     "sovereignByDefault": true,
     "aiBehindProviderInterfaces": true
+  },
+  "module": {
+    "id": "federation:module:aift.booksmith.federation-os",
+    "kind": "publishing-os",
+    "revision": {
+      "binding": "exact-git-head",
+      "recordedBy": "AIFT-OS registry observed_head; acceptance receipts name the exact head they tested"
+    },
+    "provides": [
+      "federation:capability:aift.booksmith.federation-os.web"
+    ],
+    "requires": [],
+    "dependencies": {
+      "native": [],
+      "external": [
+        {
+          "name": "npm registry",
+          "kind": "package-registry",
+          "purpose": "dependency install (lockfile pinned)",
+          "required": true
+        },
+        {
+          "name": "GitHub Actions",
+          "kind": "ci",
+          "purpose": "hosted verification; the same gates run locally",
+          "required": false
+        }
+      ]
+    },
+    "lifecycle": {
+      "install": "corepack pnpm install --frozen-lockfile",
+      "lint": "corepack pnpm run lint",
+      "typecheck": "corepack pnpm run typecheck",
+      "build": "corepack pnpm run build",
+      "verify": "corepack pnpm run lint && corepack pnpm run typecheck && corepack pnpm -r --if-present test && corepack pnpm run build && node scripts/smoke-web-home.mjs"
+    },
+    "resources": {
+      "runtimes": [
+        {
+          "name": "node",
+          "version": ">=22"
+        },
+        {
+          "name": "pnpm",
+          "via": "corepack"
+        }
+      ],
+      "network": "install-only",
+      "secrets": [],
+      "permissions": []
+    },
+    "offline": {
+      "operable": "full",
+      "detail": "Build and smoke test are local after install."
+    },
+    "recovery": {
+      "source": "Re-clone the default branch from GitHub or any federation git mirror; all source is in git.",
+      "verifyAfterRestore": "lifecycle.verify"
+    },
+    "acceptance": {
+      "gates": [
+        {
+          "id": "verify",
+          "command": "lifecycle.verify",
+          "kind": "executable"
+        }
+      ],
+      "ledger": "AIFT-OS:registry/acceptance-baseline.json",
+      "classification": [
+        "verified",
+        "partial",
+        "failed",
+        "unverified"
+      ]
+    },
+    "visibility": "public"
   }
 }
