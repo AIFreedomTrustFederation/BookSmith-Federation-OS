@@ -1,6 +1,6 @@
 {
   "repo": "BookSmith-Federation-OS",
-  "path": "/data/data/com.termux/files/home/AIFT/BookSmith-Federation-OS",
+  "path": "${AIFT_WORKSPACE}/BookSmith-Federation-OS",
   "capabilities": [
     {
       "name": "status",
