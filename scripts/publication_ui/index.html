@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="booksmith-session" content="__LOCAL_SESSION__">
+<title>BookSmith Federation OS | Local Studio</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#studio">Skip to publication studio</a>
+<header class="masthead">
+  <div class="brand"><span class="mark" aria-hidden="true">B</span><div><span class="eyebrow">AI Freedom Trust Federation</span><h1>BookSmith <span>Federation OS</span></h1></div></div>
+  <div class="header-actions"><div class="local"><span aria-hidden="true">●</span> On device</div><button id="library-toggle" class="secondary" aria-expanded="true" aria-controls="library-panel">Library</button></div>
+</header>
+<div class="shell">
+<aside id="library-panel" class="library" aria-labelledby="library-heading">
+  <p class="eyebrow">Your knowledge</p><h2 id="library-heading">Library</h2>
+  <label for="search">Find a publication</label><input id="search" type="search" placeholder="Search titles">
+  <div id="library-list"></div>
+  <form id="create-form"><label for="title">New publication</label><input id="title" required maxlength="250" placeholder="Publication title"><button type="submit">Create draft</button></form>
+</aside>
+<main id="studio" tabindex="-1">
+  <section class="welcome" id="welcome"><p class="eyebrow">Author sovereignty</p><h2>Your work, your knowledge.</h2><p>Choose an existing publication or create a private local draft. Your manuscript and proof files remain on this device.</p></section>
+  <div class="messages"><p role="status" aria-live="polite" id="status"></p><p role="alert" id="error"></p></div>
+  <section id="publication" hidden>
+    <p class="eyebrow">Your publication · Draft</p><h2 id="book-title"></h2>
+    <div id="publication-summary" class="publication-summary"></div>
+    <details class="identity"><summary>Project identity</summary><p id="book-id" class="muted mono"></p></details>
+    <nav class="tabs" aria-label="Publication sections">
+      <button data-view="draft" aria-pressed="true">Notes</button>
+      <button data-view="latex" aria-pressed="false">Manuscript</button>
+      <button data-view="proofs" aria-pressed="false">Proofs</button>
+      <button data-view="research" aria-pressed="false">Research &amp; AI</button>
+    </nav>
+    <section id="draft" class="panel">
+      <h3>Working notes (Markdown)</h3><p id="draft-explanation" class="muted">A separate editable draft. Saving notes does not alter the book’s LaTeX source or verified editions.</p>
+      <label for="draft-text">Manuscript text</label><textarea id="draft-text" rows="10" spellcheck="true"></textarea>
+      <div class="actions"><button id="save-draft">Save revision</button><span id="draft-state"></span></div>
+      <h3>Revision recovery</h3><div id="history"></div>
+    </section>
+    <section id="latex" class="panel" hidden>
+      <h3>Manuscript editor</h3><p class="muted">Edit an existing chapter or bibliography. Saving creates a new source revision; the original edition stays intact.</p>
+      <details id="source-details"><summary>Source revision</summary><label for="source-select">Choose source snapshot</label><select id="source-select"></select><p id="source-digest" class="mono"></p></details>
+      <label for="file-select">Chapter or source file</label><select id="file-select"></select>
+      <label for="source-text">LaTeX or bibliography</label><textarea id="source-text" rows="14" spellcheck="false"></textarea>
+      <div class="actions"><button id="save-source">Create derivative revision</button><button class="secondary" id="compile">Compile selected snapshot</button></div>
+      <p id="source-state" class="muted"></p>
+    </section>
+    <section id="research" class="panel" hidden>
+      <h3>Private research notes</h3><p class="muted">Locators and notes are stored locally. A recorded source is not an authenticated citation.</p>
+      <label for="research-title">Source title</label><input id="research-title" maxlength="500">
+      <label for="research-locator">Citation, DOI, URL or page locator</label><input id="research-locator" maxlength="2000">
+      <label for="research-notes">Research notes</label><textarea id="research-notes" rows="5" maxlength="24000"></textarea>
+      <button id="save-research">Save unverified source note</button><div id="research-list"></div>
+      <h3>Local intelligence proposals</h3><p id="model-state" class="muted"></p>
+      <label for="model-prompt">Editorial instruction</label><textarea id="model-prompt" rows="3" maxlength="4000"></textarea>
+      <label for="model-context">Explicit context to send to the local model</label><textarea id="model-context" rows="6" maxlength="24000"></textarea>
+      <div class="actions"><button id="use-draft" class="secondary">Use selected editor text</button><button id="propose">Generate local proposal</button></div>
+      <p class="muted">Only the instruction and context shown above are sent to the configured loopback model. Generated text stays a separate proposal; it is never applied automatically.</p>
+      <div id="proposal-list"></div>
+    </section>
+    <section id="proofs" class="panel" hidden>
+      <h3>Verified proofs</h3><p class="muted">Technical evidence is distinct from editorial approval and publication authorization.</p><div id="proof-list"></div>
+      <h3>Storage inspection</h3><p id="storage" class="muted"></p><details><summary>Space by project folder</summary><div id="storage-folders"></div></details><p class="muted">No automatic deletion. Review failed or duplicate builds before archival.</p><h3>Local recovery archive</h3><p class="muted">Create a private portable snapshot of saved project content. Copy it to independent storage for a real backup.</p><button id="snapshot" class="secondary">Export local snapshot</button><p id="snapshot-result" class="mono"></p><h3>Local compilation jobs</h3><button id="refresh" class="secondary">Refresh status</button><div id="jobs"></div>
+    </section>
+  </section>
+</main>
+</div>
+<footer>Local-first · Human-controlled · No external publication</footer>
+</body>
+</html>
